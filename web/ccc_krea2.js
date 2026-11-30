@@ -270,24 +270,6 @@ app.registerExtension({
             scheduleWidgetRefresh(node, refresh);
         }
 
-        if (node.comfyClass === "CcCKrea2PaintPrepare") {
-            // Saved Paint Prepare workflows used to start with geometry_mode.
-            // Geometry is now always padding; shift the saved values by one.
-            const originalConfigure = node.onConfigure;
-            node.onConfigure = function (info, ...rest) {
-                const result = originalConfigure?.call(this, info, ...rest);
-                const saved = info?.widgets_values;
-                if (Array.isArray(saved) && (saved[0] === "pad" || saved[0] === "crop")) {
-                    const values = saved.slice(1);
-                    for (let i = 0; i < (node.widgets?.length ?? 0) && i < values.length; i++) {
-                        node.widgets[i].value = values[i];
-                    }
-                    node.setDirtyCanvas?.(true, true);
-                }
-                return result;
-            };
-        }
-
         if (node.comfyClass === "CcCKrea2Mask") {
             const find = (name) => node.widgets?.find((w) => w.name === name);
             const refresh = () => {
