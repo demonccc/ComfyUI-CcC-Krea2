@@ -112,7 +112,10 @@ def _pad_mask(
     return canvas
 
 
-def _select_krea_geometry(width: int, height: int) -> Tuple[int, int]:
+def _select_krea_geometry(
+    width: int, height: int, *, source_size: Optional[Tuple[int, int]] = None,
+    expansion: Optional[Dict[str, int]] = None,
+) -> Tuple[int, int]:
     """Choose a supported Krea canvas that fully contains the source."""
     source_ratio = width / float(height)
     candidates = [
@@ -121,10 +124,24 @@ def _select_krea_geometry(width: int, height: int) -> Tuple[int, int]:
         if candidate_w >= width and candidate_h >= height
     ]
     if not candidates:
+        maximum_w = max(w for w, _ in KREA_PRESET_GEOMETRIES.values())
+        maximum_h = max(h for _, h in KREA_PRESET_GEOMETRIES.values())
+        original = source_size or (width, height)
+        sides = expansion or {}
+        extra = (
+            f" Requested expansion: left={sides.get('left', 0)}, "
+            f"top={sides.get('top', 0)}, right={sides.get('right', 0)}, "
+            f"bottom={sides.get('bottom', 0)} px."
+        ) if any(sides.values()) else ""
         raise ValueError(
-            "[Krea2 CcC Paint Geometry] Image exceeds all supported Krea canvas "
-            "geometries. Resize the source before Paint Prepare, or reduce the "
-            "requested outpaint expansion."
+            "[Krea2 CcC Paint Prepare] No supported Krea canvas can contain "
+            f"the requested image without resizing. Original image: "
+            f"{original[0]} x {original[1]} px. "
+            f"Required canvas: {width} x {height} px.{extra} "
+            f"Largest configured canvas: {maximum_w} x {maximum_h} px "
+            "(not every size/aspect ratio up to that limit is supported). "
+            "Padding only adds pixels; it cannot shrink the image. "
+            "Resize the image before Paint Prepare, or reduce the outpaint expansion."
         )
 
     def score(geometry: Tuple[int, int]) -> Tuple[int, float]:
@@ -203,7 +220,9 @@ def prepare_paint_geometry(
     base_mask = torch.maximum(base_user_mask, base_expansion_mask)
     base_h, base_w = base_image.shape[1:3]
 
-    target_w, target_h = _select_krea_geometry(base_w, base_h)
+    target_w, target_h = _select_krea_geometry(
+        base_w, base_h, source_size=(source_w, source_h), expansion=expansion,
+    )
 
     pad_left, pad_right = _axis_split(target_w - base_w, horizontal_position)
     pad_top, pad_bottom = _axis_split(target_h - base_h, vertical_position)
