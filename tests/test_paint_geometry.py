@@ -103,8 +103,22 @@ def test_padding_fill_modes_are_available_and_edge_is_non_destructive():
 
 
 def test_pad_guardrail_rejects_source_larger_than_supported_presets():
-    with pytest.raises(ValueError, match="Resize the source"):
+    with pytest.raises(ValueError) as error:
         _prepare(_image(1000, 2050))
+    message = str(error.value)
+    assert "Original image: 2050 x 1000 px" in message
+    assert "Required canvas: 2050 x 1000 px" in message
+    assert "Largest configured canvas: 2048 x 2048 px" in message
+    assert "Resize the image before Paint Prepare" in message
+
+
+def test_pad_guardrail_reports_expansion_and_required_canvas():
+    with pytest.raises(ValueError) as error:
+        _prepare(_image(1000, 1900), expand_right=200, expand_top=100)
+    message = str(error.value)
+    assert "Original image: 1900 x 1000 px" in message
+    assert "Required canvas: 2100 x 1100 px" in message
+    assert "left=0, top=100, right=200, bottom=0 px" in message
 
 
 def test_pad_preserves_complete_source_and_mask():
