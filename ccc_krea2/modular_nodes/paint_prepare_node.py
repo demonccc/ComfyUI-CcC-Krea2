@@ -13,8 +13,6 @@ import torch.nn.functional as F
 from ..constants import NODE_CATEGORY
 from .paint_geometry_node import (
     PADDING_FILLS,
-    HORIZONTAL_POSITIONS,
-    VERTICAL_POSITIONS,
     prepare_paint_geometry,
 )
 
@@ -356,7 +354,7 @@ class CcCKrea2PaintPrepare:
     FUNCTION = "prepare"
     DESCRIPTION = (
         "Prepares Krea2 Paint from the native image and mask in one step: resolves reversible "
-        "Krea padding geometry without resizing source pixels, applies optional outpaint expansion, "
+        "automatic padding/crop geometry without resizing source pixels, applies optional outpaint expansion, "
         "fills/grows/feathers the mask, creates the semantic reference, VAE-encodes the known canvas, "
         "and returns the sampling latent plus paint_geometry for Paint Restore."
     )
@@ -368,12 +366,10 @@ class CcCKrea2PaintPrepare:
                 "image": ("IMAGE",),
                 "vae": ("VAE",),
                 "padding_fill": (PADDING_FILLS, {"default": "edge"}),
-                "horizontal_position": (HORIZONTAL_POSITIONS, {"default": "center"}),
-                "vertical_position": (VERTICAL_POSITIONS, {"default": "center"}),
-                "expand_left": ("INT", {"default": 0, "min": 0, "max": 8192, "step": 16}),
-                "expand_top": ("INT", {"default": 0, "min": 0, "max": 8192, "step": 16}),
-                "expand_right": ("INT", {"default": 0, "min": 0, "max": 8192, "step": 16}),
-                "expand_bottom": ("INT", {"default": 0, "min": 0, "max": 8192, "step": 16}),
+                "outpaint_left": ("INT", {"default": 0, "min": 0, "max": 8192, "step": 16}),
+                "outpaint_top": ("INT", {"default": 0, "min": 0, "max": 8192, "step": 16}),
+                "outpaint_right": ("INT", {"default": 0, "min": 0, "max": 8192, "step": 16}),
+                "outpaint_bottom": ("INT", {"default": 0, "min": 0, "max": 8192, "step": 16}),
                 "fill_holes": ("BOOLEAN", {"default": False}),
                 "mask_grow": ("INT", {"default": 0, "min": -256, "max": 256, "step": 1}),
                 "mask_blur_mode": (["standard", "gaussian_sigma"], {"default": "gaussian_sigma"}),
@@ -390,12 +386,10 @@ class CcCKrea2PaintPrepare:
         image,
         vae,
         padding_fill="edge",
-        horizontal_position="center",
-        vertical_position="center",
-        expand_left=0,
-        expand_top=0,
-        expand_right=0,
-        expand_bottom=0,
+        outpaint_left=0,
+        outpaint_top=0,
+        outpaint_right=0,
+        outpaint_bottom=0,
         fill_holes=False,
         mask_grow=0,
         mask_blur_mode="gaussian_sigma",
@@ -407,12 +401,10 @@ class CcCKrea2PaintPrepare:
             image=image,
             mask=mask,
             padding_fill=padding_fill,
-            horizontal_position=horizontal_position,
-            vertical_position=vertical_position,
-            expand_left=expand_left,
-            expand_top=expand_top,
-            expand_right=expand_right,
-            expand_bottom=expand_bottom,
+            outpaint_left=outpaint_left,
+            outpaint_top=outpaint_top,
+            outpaint_right=outpaint_right,
+            outpaint_bottom=outpaint_bottom,
         )
 
         result = prepare_paint_context(
@@ -425,6 +417,7 @@ class CcCKrea2PaintPrepare:
             mask_blur_direction=mask_blur_direction,
         )
         context, latent, prepared_image, semantic_reference, generated_mask, keep_mask = result
+        paint_geometry["restore_generated_mask"] = generated_mask
 
         transform = paint_geometry.get("transform", {})
         original_mask = paint_geometry["working_user_mask"]
@@ -437,11 +430,10 @@ class CcCKrea2PaintPrepare:
         padding_pixels = int((padding_mask > 0.5).sum().item())
         info = "\n".join([
             "=== Krea2 CcC Paint Prepare ===",
-            "Geometry Mode: pad",
+            f"Geometry Mode: {paint_geometry['mode']}",
             f"Source: {paint_geometry['source_width']} x {paint_geometry['source_height']}",
             f"Requested Canvas: {paint_geometry['base_width']} x {paint_geometry['base_height']}",
             f"Krea Working Geometry: {paint_geometry['target_width']} x {paint_geometry['target_height']}",
-            f"Position: {horizontal_position} / {vertical_position}",
             f"Padding Fill: {padding_fill}",
             f"Transform: {transform}",
             f"Fill Holes: {'yes' if fill_holes else 'no'}",
