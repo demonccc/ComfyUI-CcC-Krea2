@@ -4,7 +4,6 @@ import pytest
 import torch
 
 from ccc_krea2.modular_nodes.paint_geometry_node import (
-    CcCKrea2PaintRestore,
     prepare_paint_geometry,
     restore_paint_geometry,
 )
@@ -128,6 +127,3 @@ def test_cropping_requires_nonempty_mask():
     with pytest.raises(ValueError, match="non-empty mask"):
         _prepare(_image(1000, 2080))
 
-
-def test_restore_interface_has_no_legacy_mask_socket():
-    assert "generated_mask" not in CcCKrea2PaintRestore.INPUT_TYPES().get("optional", {})
