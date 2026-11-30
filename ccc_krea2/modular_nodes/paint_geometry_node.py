@@ -353,5 +353,8 @@ class CcCKrea2PaintRestore:
             "required": {"image": ("IMAGE",), "paint_geometry": ("KREA2_PAINT_GEOMETRY",)},
         }
 
-    def restore(self, image, paint_geometry):
+    def restore(self, image, paint_geometry, generated_mask=None):
+        # Some saved workflows still send this deleted input. The authoritative
+        # compositing mask is now carried by paint_geometry from Paint Prepare.
+        del generated_mask
         return (restore_paint_geometry(image, paint_geometry),)
