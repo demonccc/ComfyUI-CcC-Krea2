@@ -454,7 +454,9 @@ def test_public_paint_prepare_owns_geometry_controls_and_restore_context_output(
     assert "vae" in required
     assert "geometry_mode" not in required
     assert required["padding_fill"][0] == ("edge", "reflect", "neutral", "white")
-    assert "expand_left" in required
+    assert all(f"outpaint_{side}" in required for side in ("left", "top", "right", "bottom"))
+    assert "horizontal_position" not in required
+    assert "vertical_position" not in required
     assert "fill_holes" in required
     assert "mask_grow" in required
     assert "mask" in optional
