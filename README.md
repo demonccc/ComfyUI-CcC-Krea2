@@ -208,10 +208,12 @@ KSampler --> VAE Decode --> Krea2 CcC Paint Restore-+
 
 **Paint Prepare** now owns what used to be the standalone geometry stage:
 
-- pad to a curated Krea working geometry (no crop selector)
-- no source-image resize during geometry normalization
+- automatically choose native-resolution padding or mask-guided crop without fixed Krea presets (512–2048 px per axis, multiples of 16)
+- never resize source-image pixels; crop only when an input axis exceeds 2048 px and outpainting is off
 - edge, reflect, neutral, or white padding fill
-- explicit expand_left/top/right/bottom outpaint canvas expansion
+- explicit outpaint_left/top/right/bottom canvas expansion; outpainting disables crop and errors if the expanded canvas exceeds 2048 px
+- distinct errors for excessive outpaint size and oversized mask bounding boxes
+- centered technical padding only for dimensions below 512 or not aligned to /16
 - optional enclosed-hole fill
 - signed mask grow/shrink
 - directional feather
@@ -224,7 +226,7 @@ There is **no public Krea2 CcC Paint Geometry node**.
 
 **Paint** consumes paint_context, grounds Qwen with the prepared semantic reference, attaches the pre-encoded appearance reference, and optionally enables the Paint runtime's internal reference K/V cache.
 
-**Paint Restore** consumes the decoded image plus paint_geometry and removes only temporary Krea padding; its former crop-only generated_mask input was removed.
+**Paint Restore** consumes the decoded image plus paint_geometry, removes temporary technical padding, and composites masked crop edits at their original positions, preserving all unedited source pixels.
 
 ## LoRA and Text to Image
 
