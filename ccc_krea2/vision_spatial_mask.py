@@ -217,6 +217,11 @@ def _spatial_preprocess(self, embed, device):
         "blocked": int((patches == 0).sum().item()),
         "partial": int(((patches > 0) & (patches < 1)).sum().item()),
     })
+    if legacy_edit:
+        # A zeroed visual embedding is still a token in the final Qwen
+        # conditioning. Edit must REMOVE such tokens, not represent the
+        # hidden source region with blank/gray-looking features.
+        state["edit_merged_visibility"][index] = merged.detach().cpu()
     return features, {"grid": grid, "deepstack": deepstack}
 
 
@@ -246,13 +251,15 @@ def spatial_vision_masks(masks, *, mode="prompt"):
     if mode not in ("edit", "prompt"):
         raise ValueError(f"Unsupported spatial Vision mode: {mode!r}")
     if not masks or all(v is None for v in masks):
-        yield {"applied": 0, "masked_patch_counts": [], "patch_stats": []}
+        yield {"applied": 0, "masked_patch_counts": [], "patch_stats": [],
+               "edit_merged_visibility": [None] * len(masks or [])}
         return
     if _ACTIVE.get() is not None:
         raise RuntimeError("[Krea2 CcC] Nested spatial Vision mask contexts are unsupported.")
     _install()
     state = {"masks": list(masks), "index": 0, "mode": mode,
-             "applied": 0, "masked_patch_counts": [], "patch_stats": []}
+             "applied": 0, "masked_patch_counts": [], "patch_stats": [],
+             "edit_merged_visibility": [None] * len(masks)}
     token = _ACTIVE.set(state)
     try:
         yield state
