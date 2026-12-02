@@ -195,24 +195,45 @@ def test_masked_vision_encoder_is_invariant_to_hidden_source_pixels(monkeypatch)
     visibility = torch.ones(1, 64, 64)
     visibility[:, :32, :32] = 0
 
-    def encode(image):
+    def encode(image, mode="prompt"):
         state = {"masks": [visibility], "index": 0, "applied": 0,
-                 "masked_patch_counts": [], "patch_stats": []}
+                 "masked_patch_counts": [], "patch_stats": [],
+                 "mode": mode, "edit_merged_visibility": [None]}
         token = spatial._ACTIVE.set(state)
         try:
-            return spatial._spatial_preprocess(
+            features, extras = spatial._spatial_preprocess(
                 model, {"type": "image", "data": image}, torch.device("cpu")
             )
+            return features, extras, state
         finally:
             spatial._ACTIVE.reset(token)
 
-    a, a_extra = encode(base)
-    b, b_extra = encode(changed)
+    a, a_extra, _ = encode(base)
+    b, b_extra, _ = encode(changed)
     torch.testing.assert_close(a, b, atol=1e-6, rtol=1e-6)
     for left, right in zip(a_extra["deepstack"], b_extra["deepstack"]):
         torch.testing.assert_close(left, right, atol=1e-6, rtol=1e-6)
 
     visible_change = base.clone()
     visible_change[:, 48:, 48:] = 1.0 - visible_change[:, 48:, 48:]
-    c, _ = encode(visible_change)
+    c, _, _ = encode(visible_change)
     assert not torch.allclose(a, c)
+
+    # Edit uses attention-key exclusion and later drops fully blocked merged
+    # tokens, without replacing patch embeddings by zero-valued placeholders.
+    ed_a, ed_extra_a, st_a = encode(base, mode="edit")
+    ed_b, ed_extra_b, st_b = encode(changed, mode="edit")
+    keep = st_a["edit_merged_visibility"][0] > 0
+    assert st_a["edit_merged_visibility"][0].numel() == ed_a.shape[0]
+    assert bool((~keep).any()) and bool(keep.any())
+    torch.testing.assert_close(ed_a[keep], ed_b[keep], atol=1e-6, rtol=1e-6)
+    torch.testing.assert_close(
+        ed_extra_a["deepstack"][0][keep],
+        ed_extra_b["deepstack"][0][keep],
+        atol=1e-6, rtol=1e-6,
+    )
+    # A blocked position remains an ordinary encoded feature until the
+    # conditioning layer drops it; we never inject zero/gray placeholders.
+    assert torch.count_nonzero(ed_a[~keep]) > 0
+    assert st_a["edit_merged_visibility"][0].equal(st_b["edit_merged_visibility"][0])
+
