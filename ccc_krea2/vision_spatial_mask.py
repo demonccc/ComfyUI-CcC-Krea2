@@ -11,6 +11,7 @@ a gray/RGB composite if ComfyUI changes its Qwen implementation.
 """
 from contextlib import contextmanager, ExitStack
 from contextvars import ContextVar
+from threading import RLock
 
 import torch
 import torch.nn.functional as F
@@ -18,6 +19,7 @@ import torch.nn.functional as F
 
 _ACTIVE = ContextVar("ccc_krea2_spatial_vision", default=None)
 _INSTALLED = False
+_VISUAL_LOCK = RLock()
 
 
 def region_visibility_map(image, regions):
@@ -100,7 +102,9 @@ def _spatial_preprocess(self, embed, device):
     )
     patches, merged = _patch_visibility(visibility, grid, device)
     hard_visible = (patches > 0).float()
-    with ExitStack() as stack:
+    # Hooks are attached to a shared model instance. Serialize masked encoder
+    # calls so another Comfy execution cannot observe these temporary hooks.
+    with _VISUAL_LOCK, ExitStack() as stack:
         handles = [
             self.visual.patch_embed.register_forward_pre_hook(
                 lambda module, args: _pre_patch(module, args, patches)
