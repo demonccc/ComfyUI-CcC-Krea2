@@ -835,6 +835,7 @@
       },
       "widgets_values": [
         "create_from_image_i2i",
+        "full",
         "Image 1 is the scene blueprint: preserve the scene, pose, clothing, accessories, action, framing, and lighting. Image 2 supplies only the new person's identity, face, body shape, and proportions. Describe the desired resulting photograph in detailed concrete English, without referring to image numbers in the final prompt. Preserve all other people in the scene.",
         true,
         4096,
