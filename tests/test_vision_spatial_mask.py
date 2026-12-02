@@ -109,3 +109,110 @@ def test_visible_keys_unchanged_when_no_mask():
     original = ref.transpose(1, 2).reshape(1, 4, 8)
     result = _attention(q, q, q, [1, 1, 1, 1])
     torch.testing.assert_close(original, result, atol=1e-6, rtol=1e-6)
+
+
+def test_masked_vision_encoder_is_invariant_to_hidden_source_pixels(monkeypatch):
+    """Integration fixture: patchify -> attention -> main merger + DeepStack.
+
+    A real ComfyUI Qwen3-VL generation still needs a GPU smoke test.
+    """
+    import sys
+    import types
+    from ccc_krea2 import vision_spatial_mask as spatial
+    import torch.nn as nn
+    import torch.nn.functional as F
+
+    def fake_qwen_processor(data, **kwargs):
+        # Simulate Qwen's bilinear resize and 2x2-merge ordered 16px patches.
+        resized = F.interpolate(
+            data.permute(0, 3, 1, 2), size=(96, 96),
+            mode="bilinear", align_corners=False,
+        )
+        grid = F.avg_pool2d(resized, kernel_size=16, stride=16)[0].permute(1, 2, 0)
+        patches = grid.reshape(3, 2, 3, 2, 3).permute(0, 2, 1, 3, 4)
+        return patches.reshape(-1, 3), torch.tensor([[1, 6, 6]])
+
+    # A lightweight fake processor prevents this unit test from needing ComfyUI.
+    comfy = sys.modules.get("comfy", types.ModuleType("comfy"))
+    encoders = sys.modules.get("comfy.text_encoders", types.ModuleType("comfy.text_encoders"))
+    qwen = types.ModuleType("comfy.text_encoders.qwen_vl")
+    qwen.process_qwen2vl_images = fake_qwen_processor
+    monkeypatch.setitem(sys.modules, "comfy", comfy)
+    monkeypatch.setitem(sys.modules, "comfy.text_encoders", encoders)
+    monkeypatch.setitem(sys.modules, "comfy.text_encoders.qwen_vl", qwen)
+
+    def regular_attention(q, k, v, heads, **kwargs):
+        return F.scaled_dot_product_attention(q, k, v).transpose(1, 2).reshape(1, q.shape[2], -1)
+
+    class FakeVisionAttention(nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.qkv = nn.Linear(8, 24, bias=True)
+            self.proj = nn.Linear(8, 8)
+
+        def forward(self, x, cu_seqlens=None, position_embeddings=None, optimized_attention=None):
+            q, k, v = self.qkv(x).reshape(-1, 3, 8).unbind(1)
+            q = q.transpose(0, 1).unsqueeze(0).unsqueeze(0).reshape(1, 1, -1, 8)
+            k = k.reshape(1, 1, -1, 8)
+            v = v.reshape(1, 1, -1, 8)
+            return self.proj(optimized_attention(q, k, v, 1, skip_reshape=True)[0])
+
+    class FakeBlock(nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.attn = FakeVisionAttention()
+
+        def forward(self, x, optimized_attention=None):
+            return x + self.attn(x, optimized_attention=optimized_attention)
+
+    class FakeMerger(nn.Module):
+        def forward(self, x):
+            return x.reshape(-1, 4, x.shape[-1]).mean(dim=1)
+
+    class FakeVisual(nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.patch_embed = nn.Linear(3, 8, bias=False)
+            self.blocks = nn.ModuleList([FakeBlock()])
+            self.merger = FakeMerger()
+            self.deepstack_merger_list = nn.ModuleList([FakeMerger()])
+
+        def forward(self, pixels, grid):
+            x = self.patch_embed(pixels)
+            x = x + torch.arange(x.shape[0]).float().unsqueeze(1) * 0.01
+            x = self.blocks[0](x, optimized_attention=regular_attention)
+            return self.merger(x), [self.deepstack_merger_list[0](x)]
+
+    class FakeQwen:
+        def __init__(self):
+            self.visual = FakeVisual().eval()
+
+    torch.manual_seed(44)
+    model = FakeQwen()
+    base = torch.rand(1, 64, 64, 3)
+    changed = base.clone()
+    changed[:, :32, :32] = torch.rand_like(changed[:, :32, :32])
+    visibility = torch.ones(1, 64, 64)
+    visibility[:, :32, :32] = 0
+
+    def encode(image):
+        state = {"masks": [visibility], "index": 0, "applied": 0,
+                 "masked_patch_counts": [], "patch_stats": []}
+        token = spatial._ACTIVE.set(state)
+        try:
+            return spatial._spatial_preprocess(
+                model, {"type": "image", "data": image}, torch.device("cpu")
+            )
+        finally:
+            spatial._ACTIVE.reset(token)
+
+    a, a_extra = encode(base)
+    b, b_extra = encode(changed)
+    torch.testing.assert_close(a, b, atol=1e-6, rtol=1e-6)
+    for left, right in zip(a_extra["deepstack"], b_extra["deepstack"]):
+        torch.testing.assert_close(left, right, atol=1e-6, rtol=1e-6)
+
+    visible_change = base.clone()
+    visible_change[:, 48:, 48:] = 1.0 - visible_change[:, 48:, 48:]
+    c, _ = encode(visible_change)
+    assert not torch.allclose(a, c)
