@@ -17,7 +17,7 @@ class CcCKrea2VisionReference:
     FUNCTION = "process"
     DESCRIPTION = (
         "Visual retains Qwen image tokens; Semantic encodes the same image but "
-        "removes image tokens. Instruction is free-form and entirely optional."
+        "removes image tokens. Reference masks are applied upstream before encoding."
     )
 
     @classmethod
@@ -26,7 +26,6 @@ class CcCKrea2VisionReference:
             "required": {
                 "image": ("IMAGE",),
                 "mode": (VISION_MODES, {"default": "visual"}),
-                "instruction": ("STRING", {"multiline": True, "default": ""}),
                 "weight": ("FLOAT", {"default": 1.0, "min": 0.0, "max": 2.0, "step": 0.05,
                                     "tooltip": "Scale Qwen image rows only when Visual retains them."}),
             },
