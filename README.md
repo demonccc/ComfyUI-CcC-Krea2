@@ -51,7 +51,7 @@ Visual Reference --> Vision Reference --> Visual Reference
 Size Resolver -------> Latent --------------^
 ~~~
 
-The unified Reference accepts chained `mask_attention` regional Boosts, with **Last Mask Wins** priority. Masks must match the reference image geometry. Mask regional boosts affect VAE/RoPE attention, and negative values also attenuate Vision pixels before Qwen encoding; these are not Paint/Inpaint pixel replacements.
+The unified Reference accepts chained `mask_attention` regional Boosts, with **Last Mask Wins** priority. Masks must match the reference image geometry. Mask regional boosts affect VAE/RoPE attention; negative boosts also suppress Qwen vision patch features (not RGB pixels). The source IMAGE remains intact and preview colors never enter Vision.
 
 The reference nodes can be chained in any order using `previous_references`; they expose one shared `references` output. Edit accepts a single `references` input. Appearance references go through VAE and (optionally) Qwen; Vision references are Qwen-only.
 
@@ -113,12 +113,19 @@ regional `mask_attention`.
 `vision_weight` scales retained visual rows (Visual only). It has no direct
 rows to scale in Semantic. Source images can be resized before encoding using
 `vision_resize` / `vision_max_edge`. VAE/RoPE positioning and Boost are separate.
-When `mask_attention` is connected, its regional boost values also attenuate
-Vision pixels **before** Qwen encoding: negative boosts fade the selected region
-toward the last Mask's `composite_color` by `abs(boost) / 10`, while boosts from
-0 to +10 leave the source pixels intact. Areas outside the masks are unchanged.
-This is a pixel-level filter, not removal of visual tokens. It does not alter
-the existing VAE/RoPE regional attention behavior.
+When `mask_attention` is connected, Qwen receives the original image plus a
+separate spatial visibility map. At the native Qwen3-VL patch encoder, negative
+boosts attenuate the selected patches (-10 = 0%, -5 = 50%, 0 and above = 100%);
+fully hidden patches are suppressed between vision-transformer layers. Main and
+DeepStack outputs are also weighted. No colored or gray IMAGE composite is fed to
+Qwen. This does not alter VAE/RoPE attention behavior. The masking path relies
+on ComfyUI's native Qwen3-VL implementation and raises a compatibility error if
+its encoder contract changes; GPU results require verification.
+
+Prompt Creator `image_analysis_mode` defaults to `full` (original images).
+`masked` applies each reference's own spatial visibility map during Qwen
+generation, for all chained references, whether or not their Vision path
+is enabled. It never substitutes a colored preview for an original image.
 
 Old saved mode values (`reference`, `style`, `context`, internal names) are
 **not silently mapped** to these modes. Migrate outdated workflows explicitly.
