@@ -68,6 +68,18 @@ def _post_patch(module, args, output, visibility):
     return output * visibility.to(device=output.device, dtype=output.dtype).unsqueeze(1)
 
 
+def _post_qkv(module, args, output, patch_visibility):
+    """Exclude masked patches from all query/key/value projections.
+
+    Qwen adds positional embeddings after patch_embed. Suppressing the patch
+    output alone is insufficient: hidden positions otherwise enter the first
+    attention block. Mask Q/K/V before attention, including its projection bias.
+    """
+    if output.shape[0] != patch_visibility.numel():
+        raise ValueError("[Krea2 CcC] Qwen QKV patch count differs from spatial mask.")
+    return output * patch_visibility.to(device=output.device, dtype=output.dtype).unsqueeze(-1)
+
+
 def _post_block(module, args, output, hard_visible):
     # Hard-blocked patches must not accumulate visual information from neighbors
     # across successive full-attention vision transformer layers.
@@ -119,6 +131,11 @@ def _spatial_preprocess(self, embed, device):
             ),
         ]
         for block in self.visual.blocks:
+            # Qwen35 adds positional embeddings before the first attention
+            # layer, so its QKV path must also be masked (not only block output).
+            handles.append(block.attn.qkv.register_forward_hook(
+                lambda module, args, out: _post_qkv(module, args, out, patches)
+            ))
             handles.append(block.register_forward_hook(
                 lambda module, args, out: _post_block(module, args, out, hard_visible)
             ))
@@ -130,6 +147,8 @@ def _spatial_preprocess(self, embed, device):
         for handle in handles:
             stack.callback(handle.remove)
         features, deepstack = self.visual(image.to(device, dtype=torch.float32), grid)
+    state["applied"] += 1
+    state["masked_patch_counts"].append(int((patches < 1).sum().item()))
     return features, {"grid": grid, "deepstack": deepstack}
 
 
@@ -157,19 +176,29 @@ def _install():
 def spatial_vision_masks(masks):
     """Apply spatial masks to every image in the exact Qwen input order."""
     if not masks or all(v is None for v in masks):
-        yield
+        yield {"applied": 0, "masked_patch_counts": []}
         return
     if _ACTIVE.get() is not None:
         raise RuntimeError("[Krea2 CcC] Nested spatial Vision mask contexts are unsupported.")
     _install()
-    state = {"masks": list(masks), "index": 0}
+    state = {"masks": list(masks), "index": 0,
+             "applied": 0, "masked_patch_counts": []}
     token = _ACTIVE.set(state)
     try:
-        yield
+        yield state
         if state["index"] != len(state["masks"]):
             raise RuntimeError(
                 "[Krea2 CcC] Spatial Vision masks and Qwen image count differ: "
                 f"{state['index']} processed, {len(state['masks'])} supplied."
+            )
+        expected = sum(
+            mask is not None and bool(torch.any(mask < 1.0))
+            for mask in state["masks"]
+        )
+        if state["applied"] != expected:
+            raise RuntimeError(
+                "[Krea2 CcC] Spatial Vision mask was not applied to all "
+                f"requested images ({state['applied']}/{expected})."
             )
     finally:
         _ACTIVE.reset(token)
