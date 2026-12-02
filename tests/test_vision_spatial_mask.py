@@ -2,7 +2,7 @@
 import torch
 
 from ccc_krea2.vision_spatial_mask import (
-    _patch_visibility, _post_block, _post_merged, _post_qkv, region_visibility_map,
+    _patch_visibility, _post_block, _post_merged, _weighted_key_attention, region_visibility_map,
 )
 from ccc_krea2.modular_nodes.mask_node import AttentionRegion
 
@@ -33,8 +33,13 @@ def test_qwen_patch_order_and_merged_visibility():
     mask = torch.ones(1, 64, 64)
     mask[:, :32, :32] = 0
     patches, merged = _patch_visibility(mask, torch.tensor([[1, 4, 4]]), "cpu")
-    assert patches.tolist() == [0, 0, 0, 0] + [1] * 12
-    assert merged.tolist() == [0, 1, 1, 1]
+    # Conservative halo includes any patch that may read hidden pixels
+    # during Qwen's bilinear preprocessing.
+    assert patches[:4].tolist() == [0] * 4
+    assert patches[-1].item() == 1
+    assert torch.count_nonzero(patches == 0) >= 4
+    assert merged[0].item() == 0
+    assert merged[-1].item() == 1
 
 
 def test_hard_hidden_tokens_cannot_accumulate_between_blocks():
@@ -54,11 +59,53 @@ def test_merged_outputs_use_visibility_not_composite_rgb():
     assert torch.all(out[2:] == 1)
 
 
-def test_hidden_patch_qkv_cannot_carry_positional_or_visual_content():
-    # The model adds positional embeddings after patch_embed, before QKV.
-    qkv = torch.arange(24, dtype=torch.float32).view(4, 6)
-    visibility = torch.tensor([0.0, 0.5, 1.0, 1.0])
-    masked = _post_qkv(None, (), qkv, visibility)
-    assert torch.count_nonzero(masked[0]) == 0
-    assert torch.equal(masked[1], qkv[1] * 0.5)
-    assert torch.equal(masked[2:], qkv[2:])
+def _attention(q, k, v, weights):
+    return _weighted_key_attention(q, k, v, 1, torch.tensor(weights))
+
+
+def test_hidden_region_changes_cannot_affect_visible_attention_outputs():
+    """Invariant: replace *only* fully hidden input, visible tokens remain identical."""
+    torch.manual_seed(100)
+    q = torch.randn(1, 1, 4, 8)
+    k = torch.randn(1, 1, 4, 8)
+    v = torch.randn(1, 1, 4, 8)
+    altered_k, altered_v = k.clone(), v.clone()
+    altered_k[:, :, 0] = 1e4
+    altered_v[:, :, 0] = -1e4
+
+    reference = _attention(q, k, v, [0, 1, 1, 1])
+    changed = _attention(q, altered_k, altered_v, [0, 1, 1, 1])
+    torch.testing.assert_close(reference[:, 1:], changed[:, 1:], atol=1e-6, rtol=1e-6)
+
+    # Without masking, altering the hidden patch must be observable.
+    unmasked = _attention(q, altered_k, altered_v, [1, 1, 1, 1])
+    assert not torch.allclose(reference[:, 1:], unmasked[:, 1:])
+
+
+def test_partial_weights_attenuate_key_contributions_monotonically():
+    q = torch.zeros(1, 1, 2, 4)
+    k = torch.zeros_like(q)
+    v = torch.zeros_like(q)
+    v[:, :, 0, :] = 10
+    blocked = _attention(q, k, v, [0, 1])
+    partial = _attention(q, k, v, [0.5, 1])
+    complete = _attention(q, k, v, [1, 1])
+    assert torch.all(blocked == 0)
+    assert torch.all((blocked < partial) & (partial < complete))
+    torch.testing.assert_close(partial, torch.full_like(partial, 10/3), atol=1e-5, rtol=1e-5)
+
+
+def test_all_hidden_keys_are_safe_and_return_zero():
+    q = torch.randn(1, 2, 4, 8)
+    out = _weighted_key_attention(q, q, q, 2, torch.zeros(4))
+    assert out.shape == (1, 4, 16)
+    assert torch.all(out == 0)
+    assert torch.isfinite(out).all()
+
+
+def test_visible_keys_unchanged_when_no_mask():
+    q = torch.randn(1, 1, 4, 8)
+    ref = torch.nn.functional.scaled_dot_product_attention(q, q, q)
+    original = ref.transpose(1, 2).reshape(1, 4, 8)
+    result = _attention(q, q, q, [1, 1, 1, 1])
+    torch.testing.assert_close(original, result, atol=1e-6, rtol=1e-6)
