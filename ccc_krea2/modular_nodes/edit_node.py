@@ -141,7 +141,6 @@ def _combine_reference_chains(clip, references, latent):
             rope_position=entry.rope_position,
             vision_reference_mode=vision_spec.vision_reference_mode if vision_spec else "visual",
             vision_weight=vision_spec.vision_weight if vision_spec else 1.0,
-            vision_visibility_map=entry.vision_visibility_map,
         ))
 
     latent_vision = latent.get("ccc_krea2_latent_semantic") or {}
