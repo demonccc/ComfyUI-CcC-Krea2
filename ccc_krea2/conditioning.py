@@ -5,7 +5,6 @@ from dataclasses import dataclass, field
 from typing import List, Tuple, Any, Dict
 from .constants import LOGGER_PREFIX
 from .vision_prep import resolve_qwen_encoder_config, calculate_native_qwen_geometry
-from .vision_spatial_mask import spatial_vision_masks
 
 
 @dataclass
@@ -358,11 +357,9 @@ def encode_krea2_qwen_context(
     except Exception as e:
         raise ValueError(f"{LOGGER_PREFIX} Failed to tokenize prompt with Qwen CLIP text encoder: {e}") from e
 
-    # Each Qwen image keeps its original RGB values. The visibility map is
-    # applied to its visual patches inside the native encoder, before they mix.
-    visibility_maps = [item.get("vision_visibility_map") for item in physical_image_map]
-    with spatial_vision_masks(visibility_maps):
-        conditioning = clip.encode_from_tokens_scheduled(tokens)
+    # Edit conditioning must not use the experimental Prompt Creator patch
+    # attention hooks. Reference has already prepared the Edit Vision image.
+    conditioning = clip.encode_from_tokens_scheduled(tokens)
 
     is_test_env = test_mode or getattr(clip, "is_test_dummy", False) or type(clip).__name__.startswith("Dummy")
 
