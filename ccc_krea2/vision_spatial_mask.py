@@ -46,9 +46,18 @@ def _patch_visibility(visibility, grid, device):
     t, h, w = (int(v) for v in grid[0].tolist())
     if t != 1 or h % 2 or w % 2:
         raise ValueError("[Krea2 CcC] Unsupported Qwen image patch grid.")
-    weights = F.interpolate(
-        visibility.float().unsqueeze(1).to(device), size=(h, w), mode="area"
-    )[0, 0].clamp(0.0, 1.0)
+    source = visibility.float().unsqueeze(1).to(device)
+    weights = F.interpolate(source, size=(h, w), mode="area")[0, 0].clamp(0.0, 1.0)
+    # A 16-pixel patch can contain both visible and hidden source pixels.
+    # Qwen resizes with bilinear interpolation before patchify; a hidden source
+    # pixel can influence a nearby patch even when its patch-center is visible.
+    # Conservatively hard-block every patch whose footprint (plus the bilinear
+    # source-pixel halo) intersects a fully hidden source pixel.
+    hidden_halo = F.max_pool2d(
+        (source <= 0).float(), kernel_size=5, stride=1, padding=2
+    )
+    hard_footprint = F.adaptive_max_pool2d(hidden_halo, (h, w))[0, 0] > 0
+    weights = weights.masked_fill(hard_footprint, 0.0)
     # The processor interleaves the patches within every 2x2 spatial group.
     grouped = weights.reshape(h // 2, 2, w // 2, 2).permute(0, 2, 1, 3)
     patches = grouped.reshape(-1)
@@ -68,16 +77,62 @@ def _post_patch(module, args, output, visibility):
     return output * visibility.to(device=output.device, dtype=output.dtype).unsqueeze(1)
 
 
-def _post_qkv(module, args, output, patch_visibility):
-    """Exclude masked patches from all query/key/value projections.
+def _weighted_key_attention(q, k, v, num_heads, weights, original=None, **kwargs):
+    """Masked Qwen self-attention: excluded patches are never eligible keys.
 
-    Qwen adds positional embeddings after patch_embed. Suppressing the patch
-    output alone is insufficient: hidden positions otherwise enter the first
-    attention block. Mask Q/K/V before attention, including its projection bias.
+    Qwen calls this separately for each visual sequence. Hidden (weight 0)
+    keys receive -inf in the attention logits. Partial weights use log(weight)
+    as an additive prior; weight 1 is neutral. The output has the same
+    [batch, tokens, heads * dim] layout as ComfyUI's optimized_attention.
     """
-    if output.shape[0] != patch_visibility.numel():
-        raise ValueError("[Krea2 CcC] Qwen QKV patch count differs from spatial mask.")
-    return output * patch_visibility.to(device=output.device, dtype=output.dtype).unsqueeze(-1)
+    if q.ndim != 4 or k.ndim != 4 or v.ndim != 4:
+        raise RuntimeError("[Krea2 CcC] Unexpected Qwen vision attention Q/K/V layout.")
+    if q.shape[0] != 1 or k.shape[0] != 1 or q.shape[2] != k.shape[2]:
+        raise RuntimeError("[Krea2 CcC] Unsupported Qwen vision attention batch/sequence.")
+    if not kwargs.get("skip_reshape", False):
+        raise RuntimeError("[Krea2 CcC] Qwen vision attention must use skip_reshape=True.")
+    length = k.shape[2]
+    if weights.numel() != length:
+        raise RuntimeError("[Krea2 CcC] Spatial mask is not aligned with Qwen key sequence.")
+    w = weights.to(device=q.device, dtype=torch.float32).clamp(0.0, 1.0)
+    if bool(torch.all(w == 1)):
+        if original is None:
+            return F.scaled_dot_product_attention(q, k, v, dropout_p=0.0).transpose(1, 2).reshape(1, length, -1)
+        return original(q, k, v, num_heads, **kwargs)
+    if bool(torch.all(w == 0)):
+        # Every key is blocked: an all -inf mask has no valid softmax.
+        return torch.zeros((1, length, q.shape[1] * q.shape[-1]), device=q.device, dtype=q.dtype)
+    # Broadcastable additive log-prior over [batch, heads, query, key].
+    # Hard-masked keys are -inf, never merely zero K/V vectors.
+    log_prior = torch.where(w > 0, w.clamp_min(1e-30).log(), -torch.inf)
+    mask = log_prior.to(dtype=q.dtype).view(1, 1, 1, length)
+    attended = F.scaled_dot_product_attention(
+        q, k, v, attn_mask=mask, dropout_p=0.0, is_causal=False
+    )
+    return attended.transpose(1, 2).reshape(1, q.shape[2], -1)
+
+
+def _pre_attention(module, args, kwargs, patch_visibility):
+    """Wrap the exact attention callable passed by Qwen35VisionModel.forward."""
+    kwargs = dict(kwargs)
+    original = kwargs.get("optimized_attention")
+    if original is None:
+        raise RuntimeError("[Krea2 CcC] Native Qwen vision attention callable unavailable.")
+    cursor = [0]
+
+    def masked_attention(q, k, v, num_heads, **attention_kwargs):
+        length = int(k.shape[2])
+        start, end = cursor[0], cursor[0] + length
+        if end > patch_visibility.numel():
+            raise RuntimeError("[Krea2 CcC] Qwen attention exceeds spatial mask grid.")
+        cursor[0] = end
+        return _weighted_key_attention(
+            q, k, v, num_heads, patch_visibility[start:end],
+            original=original, **attention_kwargs
+        )
+
+    kwargs["optimized_attention"] = masked_attention
+    return args, kwargs
 
 
 def _post_block(module, args, output, hard_visible):
@@ -131,10 +186,14 @@ def _spatial_preprocess(self, embed, device):
             ),
         ]
         for block in self.visual.blocks:
-            # Qwen35 adds positional embeddings before the first attention
-            # layer, so its QKV path must also be masked (not only block output).
-            handles.append(block.attn.qkv.register_forward_hook(
-                lambda module, args, out: _post_qkv(module, args, out, patches)
+            # Mask real attention logits, not only Q/K/V values. Qwen35 adds
+            # positional embeddings prior to its attention block; blocked
+            # keys must be excluded from every other patch's softmax.
+            handles.append(block.attn.register_forward_pre_hook(
+                lambda module, args, kwargs: _pre_attention(
+                    module, args, kwargs, patches
+                ),
+                with_kwargs=True,
             ))
             handles.append(block.register_forward_hook(
                 lambda module, args, out: _post_block(module, args, out, hard_visible)
@@ -149,6 +208,11 @@ def _spatial_preprocess(self, embed, device):
         features, deepstack = self.visual(image.to(device, dtype=torch.float32), grid)
     state["applied"] += 1
     state["masked_patch_counts"].append(int((patches < 1).sum().item()))
+    state["patch_stats"].append({
+        "total": int(patches.numel()),
+        "blocked": int((patches == 0).sum().item()),
+        "partial": int(((patches > 0) & (patches < 1)).sum().item()),
+    })
     return features, {"grid": grid, "deepstack": deepstack}
 
 
@@ -176,13 +240,13 @@ def _install():
 def spatial_vision_masks(masks):
     """Apply spatial masks to every image in the exact Qwen input order."""
     if not masks or all(v is None for v in masks):
-        yield {"applied": 0, "masked_patch_counts": []}
+        yield {"applied": 0, "masked_patch_counts": [], "patch_stats": []}
         return
     if _ACTIVE.get() is not None:
         raise RuntimeError("[Krea2 CcC] Nested spatial Vision mask contexts are unsupported.")
     _install()
     state = {"masks": list(masks), "index": 0,
-             "applied": 0, "masked_patch_counts": []}
+             "applied": 0, "masked_patch_counts": [], "patch_stats": []}
     token = _ACTIVE.set(state)
     try:
         yield state
