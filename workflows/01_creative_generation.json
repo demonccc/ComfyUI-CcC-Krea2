@@ -595,6 +595,7 @@
       },
       "widgets_values": [
         "create_from_image_t2i",
+        "full",
         "Use the image as visual guidance. Derive the visual style, lighting, mood, materials, composition, and important details from it. Describe one coherent final image with concrete visible details.",
         true,
         4096,
