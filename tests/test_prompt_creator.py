@@ -279,6 +279,12 @@ def test_masked_mode_keeps_source_pixels_and_transports_all_reference_masks(monk
         def generate(self, tokens, **kwargs):
             state = spatial._ACTIVE.get()
             observed["masks"] = list(state["masks"]) if state else None
+            if state is not None:
+                # Fake CLIP simulates the native encoder's per-image callback.
+                state["index"] = len(state["masks"])
+                state["applied"] = sum(
+                    m is not None and bool(torch.any(m < 1)) for m in state["masks"]
+                )
             return super().generate(tokens, **kwargs)
 
     monkeypatch.setattr(spatial, "_install", lambda: None)
