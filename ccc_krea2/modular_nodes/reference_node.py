@@ -12,7 +12,7 @@ from ..constants import NODE_CATEGORY
 from ..geometry import resize_tensor
 from .edit_reference_types import EditReferenceChain, ImageReferenceEntry
 from .visual_reference_node import CcCKrea2VisualReference
-from .mask_node import MaskChain
+from .mask_node import MaskChain, _composite_attention_image
 from ..vision_spatial_mask import region_visibility_map
 from .vision_reference_node import CcCKrea2VisionReference
 
@@ -94,8 +94,8 @@ class CcCKrea2Reference:
                     selection, torch.full_like(attention_weight_map, float(region.boost)),
                     attention_weight_map
                 )
-        # Keep source IMAGE unchanged. Transport attention as a numeric spatial
-        # visibility map for Qwen, not as colored or neutralized pixels.
+        # Preserve the original IMAGE and a separate visibility map for Prompt Creator.
+        # Edit Vision uses the historical composite path independently.
         vision_visibility_map = (
             region_visibility_map(image, mask_attention.regions)
             if mask_attention is not None else None
@@ -127,9 +127,15 @@ class CcCKrea2Reference:
             }
             if "vision_weight" in kwargs:
                 vision_kwargs["weight"] = kwargs["vision_weight"]
-            # Qwen sees the original image; the native encoder receives the
-            # separate spatial map and suppresses selected patch features.
-            vision_image = image
+            # Restore Edit's pre-Prompt-Creator Vision behavior. This neutral
+            # achromatic composite is used exclusively for Edit conditioning.
+            # Prompt Creator still reads source_image and its separate spatial
+            # visibility map, without receiving the composite.
+            vision_image = (
+                _composite_attention_image(
+                    image, mask_attention.regions, composite_color="#808080"
+                ) if mask_attention is not None else image
+            )
             resize = bool(kwargs.get("vision_resize", True))
             max_edge = int(kwargs.get("vision_max_edge", 768))
             if resize:
