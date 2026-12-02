@@ -30,12 +30,10 @@ def test_visual_and_vision_edit_restored_without_prompt_mask_hooks():
     assert visual.image is source
     assert vision.source_image is source
     assert vision.paired_visual
-    # Pre-Prompt Creator Edit path: fixed neutral composite, not colored preview.
-    neutral = 128 / 255
-    torch.testing.assert_close(vision.image[:, :32, :32], torch.full_like(
-        vision.image[:, :32, :32], neutral
-    ))
-    torch.testing.assert_close(vision.image[:, 32:, :], source[:, 32:, :])
+    # Working non-gray path restored: Edit Vision receives original pixels.
+    # Attention is a separate map; preview color is irrelevant.
+    assert vision.image is source
+    torch.testing.assert_close(vision.image, source)
     assert torch.all(visual.attention_weight_map[:, :32, :32] == -10)
     assert torch.all(visual.vision_visibility_map[:, :32, :32] == 0)
 
@@ -46,13 +44,13 @@ def test_visual_and_vision_edit_restored_without_prompt_mask_hooks():
     assert images[0] is source
     assert visibility[0] is visual.vision_visibility_map
 
-    # Edit specs have no experimental spatial mask field; Vision already has
-    # the original composite and VAE uses its own independent boost map.
+    # Edit specs carry their own visibility field and use the ORIGINAL patch
+    # hook implementation; Prompt Creator's experimental hook is separate.
     edit_chain = _combine_reference_chains(None, chain, {})
     assert len(edit_chain.specs) == 1
     spec = edit_chain.specs[0]
     assert spec.prepared_image.vision_image is vision.image
-    assert not hasattr(spec, "vision_visibility_map")
+    assert spec.vision_visibility_map is visual.vision_visibility_map
 
 
 def test_vision_only_edit_and_prompt_routes_remain_distinct():
@@ -68,7 +66,7 @@ def test_vision_only_edit_and_prompt_routes_remain_distinct():
     assert images[0] is source
     assert masks[0] is entry.vision_visibility_map
     edit_chain = _combine_reference_chains(None, chain, {})
-    assert not hasattr(edit_chain.specs[0], "vision_visibility_map")
+    assert edit_chain.specs[0].vision_visibility_map is entry.vision_visibility_map
     torch.testing.assert_close(
         edit_chain.specs[0].prepared_image.vision_image,
         entry.image,
