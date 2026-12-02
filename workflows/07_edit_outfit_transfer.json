@@ -321,8 +321,7 @@
         1,
         true,
         768,
-        "visual",
-        ""
+        "visual"
       ],
       "title": "Scene Reference"
     },
@@ -389,8 +388,7 @@
         1,
         true,
         768,
-        "visual",
-        ""
+        "visual"
       ],
       "title": "Subject Reference"
     },
@@ -941,8 +939,7 @@
         1,
         true,
         768,
-        "visual",
-        "Interpret only the complete clothing and accessories, not the model's identity or face."
+        "visual"
       ],
       "title": "Outfit reference / garment fidelity"
     },
