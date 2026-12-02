@@ -1,0 +1,169 @@
+"""Region-aware masking at the Qwen3-VL vision encoder, not in RGB pixel space.
+
+The original IMAGE always reaches the tokenizer. At the vision patch grid,
+the visibility mask suppresses source patch features before self-attention,
+keeps hard-hidden patches empty after each vision block, and scales the
+main/DeepStack merger output. No colored composite enters either encoder.
+
+The hooks are scoped to a single tokenize/encode or generate invocation.
+Raise an explicit compatibility error instead of silently reverting to
+a gray/RGB composite if ComfyUI changes its Qwen implementation.
+"""
+from contextlib import contextmanager, ExitStack
+from contextvars import ContextVar
+
+import torch
+import torch.nn.functional as F
+
+
+_ACTIVE = ContextVar("ccc_krea2_spatial_vision", default=None)
+_INSTALLED = False
+
+
+def region_visibility_map(image, regions):
+    """Last overlapping region wins. -10=hidden, -5=50%, >=0=100%."""
+    visibility = torch.ones(image.shape[:3], device=image.device, dtype=torch.float32)
+    for region in regions:
+        boost = float(region.boost)
+        if not -10 <= boost <= 10:
+            raise ValueError("[Krea2 CcC] Mask boost must be in [-10, 10].")
+        visibility = torch.where(
+            region.mask.to(device=image.device) > 0.5,
+            torch.full_like(visibility, max(0.0, min(1.0, 1.0 + boost / 10.0))),
+            visibility,
+        )
+    return visibility
+
+
+def _patch_visibility(visibility, grid, device):
+    """Match ComfyUI's Qwen patchify order: block-row/col, then 2x2."""
+    if visibility.ndim != 3 or visibility.shape[0] != 1:
+        raise ValueError("[Krea2 CcC] Spatial Vision expects one-image mask batches.")
+    if tuple(grid.shape) != (1, 3):
+        raise ValueError("[Krea2 CcC] Unexpected Qwen image grid geometry.")
+    t, h, w = (int(v) for v in grid[0].tolist())
+    if t != 1 or h % 2 or w % 2:
+        raise ValueError("[Krea2 CcC] Unsupported Qwen image patch grid.")
+    weights = F.interpolate(
+        visibility.float().unsqueeze(1).to(device), size=(h, w), mode="area"
+    )[0, 0].clamp(0.0, 1.0)
+    # The processor interleaves the patches within every 2x2 spatial group.
+    grouped = weights.reshape(h // 2, 2, w // 2, 2).permute(0, 2, 1, 3)
+    patches = grouped.reshape(-1)
+    merged = grouped.reshape(-1, 4).mean(dim=1)
+    assert patches.numel() == h * w
+    return patches, merged
+
+
+def _pre_patch(module, args, visibility):
+    x = args[0]
+    if x.shape[0] != visibility.numel():
+        raise ValueError("[Krea2 CcC] Qwen patch count differs from attention mask.")
+    return (x * visibility.to(device=x.device, dtype=x.dtype).unsqueeze(1),) + tuple(args[1:])
+
+
+def _post_patch(module, args, output, visibility):
+    return output * visibility.to(device=output.device, dtype=output.dtype).unsqueeze(1)
+
+
+def _post_block(module, args, output, hard_visible):
+    # Hard-blocked patches must not accumulate visual information from neighbors
+    # across successive full-attention vision transformer layers.
+    return output * hard_visible.to(device=output.device, dtype=output.dtype).unsqueeze(1)
+
+
+def _post_merged(module, args, output, merged_visibility):
+    if output.shape[0] != merged_visibility.numel():
+        raise ValueError("[Krea2 CcC] Qwen merger output does not match mask grid.")
+    return output * merged_visibility.to(device=output.device, dtype=output.dtype).unsqueeze(1)
+
+
+def _spatial_preprocess(self, embed, device):
+    state = _ACTIVE.get()
+    if state is None or embed.get("type") != "image":
+        return _ORIGINAL_PREPROCESS(self, embed, device)
+
+    index = state["index"]
+    if index >= len(state["masks"]):
+        raise RuntimeError("[Krea2 CcC] More Qwen images encoded than supplied masks.")
+    state["index"] += 1
+    visibility = state["masks"][index]
+    if visibility is None or bool(torch.all(visibility >= 1.0)):
+        return _ORIGINAL_PREPROCESS(self, embed, device)
+
+    from comfy.text_encoders.qwen_vl import process_qwen2vl_images
+
+    # This matches Qwen3VL.preprocess_embed, without replacing any RGB pixels.
+    image, grid = process_qwen2vl_images(
+        embed["data"], patch_size=16,
+        image_mean=[0.5, 0.5, 0.5], image_std=[0.5, 0.5, 0.5],
+    )
+    patches, merged = _patch_visibility(visibility, grid, device)
+    hard_visible = (patches > 0).float()
+    with ExitStack() as stack:
+        handles = [
+            self.visual.patch_embed.register_forward_pre_hook(
+                lambda module, args: _pre_patch(module, args, patches)
+            ),
+            self.visual.patch_embed.register_forward_hook(
+                lambda module, args, out: _post_patch(module, args, out, patches)
+            ),
+            self.visual.merger.register_forward_hook(
+                lambda module, args, out: _post_merged(module, args, out, merged)
+            ),
+        ]
+        for block in self.visual.blocks:
+            handles.append(block.register_forward_hook(
+                lambda module, args, out: _post_block(module, args, out, hard_visible)
+            ))
+        if self.visual.deepstack_merger_list is not None:
+            for merger in self.visual.deepstack_merger_list:
+                handles.append(merger.register_forward_hook(
+                    lambda module, args, out: _post_merged(module, args, out, merged)
+                ))
+        for handle in handles:
+            stack.callback(handle.remove)
+        features, deepstack = self.visual(image.to(device, dtype=torch.float32), grid)
+    return features, {"grid": grid, "deepstack": deepstack}
+
+
+_ORIGINAL_PREPROCESS = None
+
+
+def _install():
+    global _INSTALLED, _ORIGINAL_PREPROCESS
+    if _INSTALLED:
+        return
+    try:
+        from comfy.text_encoders.qwen3vl import Qwen3VL
+    except ImportError as exc:
+        raise RuntimeError(
+            "[Krea2 CcC] Spatial Vision masks require ComfyUI's native Qwen3VL encoder."
+        ) from exc
+    if not hasattr(Qwen3VL, "preprocess_embed"):
+        raise RuntimeError("[Krea2 CcC] Incompatible Qwen3VL.preprocess_embed API.")
+    _ORIGINAL_PREPROCESS = Qwen3VL.preprocess_embed
+    Qwen3VL.preprocess_embed = _spatial_preprocess
+    _INSTALLED = True
+
+
+@contextmanager
+def spatial_vision_masks(masks):
+    """Apply spatial masks to every image in the exact Qwen input order."""
+    if not masks or all(v is None for v in masks):
+        yield
+        return
+    if _ACTIVE.get() is not None:
+        raise RuntimeError("[Krea2 CcC] Nested spatial Vision mask contexts are unsupported.")
+    _install()
+    state = {"masks": list(masks), "index": 0}
+    token = _ACTIVE.set(state)
+    try:
+        yield
+        if state["index"] != len(state["masks"]):
+            raise RuntimeError(
+                "[Krea2 CcC] Spatial Vision masks and Qwen image count differ: "
+                f"{state['index']} processed, {len(state['masks'])} supplied."
+            )
+    finally:
+        _ACTIVE.reset(token)
