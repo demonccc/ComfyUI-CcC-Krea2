@@ -31,7 +31,7 @@ def test_visual_and_vision_edit_restored_without_prompt_mask_hooks():
     assert vision.source_image is source
     assert vision.paired_visual
     # Pre-Prompt Creator Edit path: fixed neutral composite, not colored preview.
-    neutral = torch.tensor(128 / 255, dtype=source.dtype)
+    neutral = 128 / 255
     torch.testing.assert_close(vision.image[:, :32, :32], torch.full_like(
         vision.image[:, :32, :32], neutral
     ))
