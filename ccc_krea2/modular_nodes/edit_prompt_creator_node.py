@@ -350,7 +350,7 @@ class CcCKrea2EditPromptCreator:
             generation_prompt,
             **tokenize_kwargs,
         )
-        with spatial_vision_masks(visibility_maps):
+        with spatial_vision_masks(visibility_maps) as spatial_stats:
             generated_ids = clip.generate(
                 tokens,
                 do_sample=True,
@@ -406,7 +406,9 @@ class CcCKrea2EditPromptCreator:
             f"Preset: {_resolve_preset(str(mode)) or 'none'}",
             f"Visual Reference Chain Entries: {len(references.entries)}",
             f"Images Analyzed: {len(images)}",
-            f"Spatial Vision Masks: {sum(v is not None for v in visibility_maps)}",
+            f"Spatial Vision Masks Requested: {sum(v is not None and bool(torch.any(v < 1)) for v in visibility_maps)}",
+            f"Spatial Vision Masks Applied: {spatial_stats['applied']}",
+            f"Spatial Vision Masked Patch Counts: {spatial_stats['masked_patch_counts']}",
             f"Max Tokens: {int(max_tokens)}",
             f"Temperature: {float(temperature):.2f}",
             f"Top P: {float(top_p):.2f}",
