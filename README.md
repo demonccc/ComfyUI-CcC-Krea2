@@ -113,22 +113,25 @@ regional `mask_attention`.
 `vision_weight` scales retained visual rows (Visual only). It has no direct
 rows to scale in Semantic. Source images can be resized before encoding using
 `vision_resize` / `vision_max_edge`. VAE/RoPE positioning and Boost are separate.
-When `mask_attention` is connected, **Edit Vision** uses the restored
-pre-Prompt-Creator behavior: negative boosts fade selected pixels toward a
-fixed neutral gray (`#808080`) before Qwen encoding. It never uses the
-user's composite preview color. Edit's VAE/RoPE spatial attention map remains
-independent and unchanged. The experimental Qwen patch-level attention hooks
-are **not** invoked by Edit, including when the Reference chain passes through
-Prompt Creator.
+When `mask_attention` is connected, **Edit Vision** uses the original
+no-gray spatial patch masking implementation from commit `7e7ea10`.
+Reference passes the untouched image and numeric regional visibility map;
+-10 blocks patches, -5 attenuates them 50%, and 0 or above is unchanged.
+The Edit path applies patch_embed, transformer-block, merger and DeepStack
+visibility hooks, using the original area-resized patch mapping. It does
+**not** invoke the newer experimental key-attention hooks.
 
-**Prompt Creator** has its own separate path. `image_analysis_mode=full`
-(default) analyzes the untouched original reference images. `masked` analyzes
-those same originals while applying each reference's numeric spatial visibility
-map inside the Qwen vision encoder. This path does not modify the references
-forwarded to Edit. In `creator_info`, requested/applied mask counts and
-`total` / `blocked` / `partial` patch statistics diagnose the experimental
-Prompt-only spatial mechanism. Mask isolation in Prompt Creator requires
-end-to-end GPU validation with the installed ComfyUI/Qwen version.
+**Prompt Creator** has a separate experimental path. With
+`image_analysis_mode=full`, it analyzes every original image unmasked.
+With `masked`, it receives the originals and uses its own spatial attention
+filter (including key exclusion and border halo). Both flows share the
+reference metadata but select different encoder behavior at runtime;
+Prompt Creator forwards the chain unmodified to Edit.
+
+The colored `composite_image` remains a preview-only output. Neither
+Edit Vision nor Prompt Creator is fed an artificial gray or colored image.
+The VAE/RoPE masks continue to operate independently. End-to-end Qwen
+generation should be verified in the installed ComfyUI runtime.
 
 Old saved mode values (`reference`, `style`, `context`, internal names) are
 **not silently mapped** to these modes. Migrate outdated workflows explicitly.
