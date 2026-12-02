@@ -824,6 +824,7 @@
       },
       "widgets_values": [
         "create_from_image_i2i",
+        "full",
         "Image 1 is a composed moodboard of environmental and prop references; use its scenery, lighting, materials and objects as inspiration for a coherent SINGLE photographic scene, not a collage. Image 2 provides the subject's identity and body proportions. Create a natural new cinematic scene containing this subject, retaining recognizable facial features and integrating the referenced environments and props with accurate perspective, shadows and consistent lighting.",
         true,
         4096,
