@@ -252,6 +252,11 @@ def run_krea2_edit_orchestrator(
             f"  Positive Physical Qwen Image Count: {len(pos_qwen_images)}",
             f"  Negative Physical Qwen Image Count: {len(neg_qwen_images)}",
             f"  Token Stream Key: {pos_qwen_context.token_stream_key}",
+            "  Vision Mask Processing: key-attention exclusion (no zero/gray patch features)",
+            f"  Positive Vision Mask Blocked Patches: {pos_qwen_context.masked_vision_patches_blocked}",
+            f"  Positive Vision Mask Partial Patches: {pos_qwen_context.masked_vision_patches_partial}",
+            f"  Positive Vision Mask Tokens Removed: {pos_qwen_context.masked_vision_rows_removed}",
+            f"  Negative Vision Mask Tokens Removed: {neg_qwen_context.masked_vision_rows_removed}",
             "",
         ]
     )
