@@ -37,7 +37,7 @@ def region_visibility_map(image, regions):
     return visibility
 
 
-def _patch_visibility(visibility, grid, device):
+def _patch_visibility(visibility, grid, device, *, conservative_halo=True):
     """Match ComfyUI's Qwen patchify order: block-row/col, then 2x2."""
     if visibility.ndim != 3 or visibility.shape[0] != 1:
         raise ValueError("[Krea2 CcC] Spatial Vision expects one-image mask batches.")
@@ -53,11 +53,12 @@ def _patch_visibility(visibility, grid, device):
     # pixel can influence a nearby patch even when its patch-center is visible.
     # Conservatively hard-block every patch whose footprint (plus the bilinear
     # source-pixel halo) intersects a fully hidden source pixel.
-    hidden_halo = F.max_pool2d(
-        (source <= 0).float(), kernel_size=5, stride=1, padding=2
-    )
-    hard_footprint = F.adaptive_max_pool2d(hidden_halo, (h, w))[0, 0] > 0
-    weights = weights.masked_fill(hard_footprint, 0.0)
+    if conservative_halo:
+        hidden_halo = F.max_pool2d(
+            (source <= 0).float(), kernel_size=5, stride=1, padding=2
+        )
+        hard_footprint = F.adaptive_max_pool2d(hidden_halo, (h, w))[0, 0] > 0
+        weights = weights.masked_fill(hard_footprint, 0.0)
     # The processor interleaves the patches within every 2x2 spatial group.
     grouped = weights.reshape(h // 2, 2, w // 2, 2).permute(0, 2, 1, 3)
     patches = grouped.reshape(-1)
@@ -169,7 +170,10 @@ def _spatial_preprocess(self, embed, device):
         embed["data"], patch_size=16,
         image_mean=[0.5, 0.5, 0.5], image_std=[0.5, 0.5, 0.5],
     )
-    patches, merged = _patch_visibility(visibility, grid, device)
+    legacy_edit = state.get("mode") == "edit"
+    patches, merged = _patch_visibility(
+        visibility, grid, device, conservative_halo=not legacy_edit
+    )
     hard_visible = (patches > 0).float()
     # Hooks are attached to a shared model instance. Serialize masked encoder
     # calls so another Comfy execution cannot observe these temporary hooks.
@@ -186,15 +190,15 @@ def _spatial_preprocess(self, embed, device):
             ),
         ]
         for block in self.visual.blocks:
-            # Mask real attention logits, not only Q/K/V values. Qwen35 adds
-            # positional embeddings prior to its attention block; blocked
-            # keys must be excluded from every other patch's softmax.
-            handles.append(block.attn.register_forward_pre_hook(
-                lambda module, args, kwargs: _pre_attention(
-                    module, args, kwargs, patches
-                ),
-                with_kwargs=True,
-            ))
+            if not legacy_edit:
+                # Experimental Prompt-only key attention blocking. Edit retains
+                # its exact original patch feature masking without these hooks.
+                handles.append(block.attn.register_forward_pre_hook(
+                    lambda module, args, kwargs: _pre_attention(
+                        module, args, kwargs, patches
+                    ),
+                    with_kwargs=True,
+                ))
             handles.append(block.register_forward_hook(
                 lambda module, args, out: _post_block(module, args, out, hard_visible)
             ))
@@ -237,15 +241,17 @@ def _install():
 
 
 @contextmanager
-def spatial_vision_masks(masks):
-    """Apply spatial masks to every image in the exact Qwen input order."""
+def spatial_vision_masks(masks, *, mode="prompt"):
+    """Apply spatial masks to Qwen in isolated edit or prompt mode."""
+    if mode not in ("edit", "prompt"):
+        raise ValueError(f"Unsupported spatial Vision mode: {mode!r}")
     if not masks or all(v is None for v in masks):
         yield {"applied": 0, "masked_patch_counts": [], "patch_stats": []}
         return
     if _ACTIVE.get() is not None:
         raise RuntimeError("[Krea2 CcC] Nested spatial Vision mask contexts are unsupported.")
     _install()
-    state = {"masks": list(masks), "index": 0,
+    state = {"masks": list(masks), "index": 0, "mode": mode,
              "applied": 0, "masked_patch_counts": [], "patch_stats": []}
     token = _ACTIVE.set(state)
     try:
