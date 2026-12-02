@@ -83,7 +83,8 @@ def _post_merged(module, args, output, merged_visibility):
 def _spatial_preprocess(self, embed, device):
     state = _ACTIVE.get()
     if state is None or embed.get("type") != "image":
-        return _ORIGINAL_PREPROCESS(self, embed, device)
+        with _VISUAL_LOCK:
+            return _ORIGINAL_PREPROCESS(self, embed, device)
 
     index = state["index"]
     if index >= len(state["masks"]):
@@ -91,7 +92,8 @@ def _spatial_preprocess(self, embed, device):
     state["index"] += 1
     visibility = state["masks"][index]
     if visibility is None or bool(torch.all(visibility >= 1.0)):
-        return _ORIGINAL_PREPROCESS(self, embed, device)
+        with _VISUAL_LOCK:
+            return _ORIGINAL_PREPROCESS(self, embed, device)
 
     from comfy.text_encoders.qwen_vl import process_qwen2vl_images
 
