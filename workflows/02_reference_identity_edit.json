@@ -1194,8 +1194,7 @@
         1,
         false,
         768,
-        "semantic",
-        ""
+        "semantic"
       ],
       "widgets_values_named": {
         "vae_rope_enable": true,
