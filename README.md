@@ -113,29 +113,22 @@ regional `mask_attention`.
 `vision_weight` scales retained visual rows (Visual only). It has no direct
 rows to scale in Semantic. Source images can be resized before encoding using
 `vision_resize` / `vision_max_edge`. VAE/RoPE positioning and Boost are separate.
-When `mask_attention` is connected, Qwen receives the original image plus a
-separate spatial visibility map. At the native Qwen3-VL patch encoder, negative
-boosts attenuate the selected patches (-10 = 0%, -5 = 50%, 0 and above = 100%);
-fully hidden patches are excluded as attention **keys** using -infinity
-logit bias, while partially visible keys receive log(visibility) as a soft
-attention prior. Qwen's bilinear resize is accounted for conservatively: any
-patch footprint overlapping a hard-hidden source region is fully blocked.
-Hidden patch features are also suppressed between transformer layers. Main and
-DeepStack outputs are weighted. No colored or gray IMAGE composite is fed to
-Qwen. This does not alter VAE/RoPE attention behavior. The masking path relies
-on ComfyUI's native Qwen3-VL implementation and raises a compatibility error if
-its encoder contract changes; GPU results require verification.
+When `mask_attention` is connected, **Edit Vision** uses the restored
+pre-Prompt-Creator behavior: negative boosts fade selected pixels toward a
+fixed neutral gray (`#808080`) before Qwen encoding. It never uses the
+user's composite preview color. Edit's VAE/RoPE spatial attention map remains
+independent and unchanged. The experimental Qwen patch-level attention hooks
+are **not** invoked by Edit, including when the Reference chain passes through
+Prompt Creator.
 
-Prompt Creator `image_analysis_mode` defaults to `full` (original images).
-`masked` applies each reference's own spatial visibility map during Qwen
-generation, for all chained references, whether or not their Vision path
-is enabled. It never substitutes a colored preview for an original image.
-Prompt Creator reports requested/applied mask counts and exact per-image
-patch statistics (`total`, `blocked`, `partial`) in `creator_info`; mismatches
-raise an error rather than silently ignoring the masks. Tests cover key-exclusion
-invariance, fractional contributions, fully masked sequences, and a synthetic
-patchify/attention/DeepStack integration path. End-to-end GPU validation against
-the installed ComfyUI/Qwen weights remains required.
+**Prompt Creator** has its own separate path. `image_analysis_mode=full`
+(default) analyzes the untouched original reference images. `masked` analyzes
+those same originals while applying each reference's numeric spatial visibility
+map inside the Qwen vision encoder. This path does not modify the references
+forwarded to Edit. In `creator_info`, requested/applied mask counts and
+`total` / `blocked` / `partial` patch statistics diagnose the experimental
+Prompt-only spatial mechanism. Mask isolation in Prompt Creator requires
+end-to-end GPU validation with the installed ComfyUI/Qwen version.
 
 Old saved mode values (`reference`, `style`, `context`, internal names) are
 **not silently mapped** to these modes. Migrate outdated workflows explicitly.
