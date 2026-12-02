@@ -116,10 +116,12 @@ rows to scale in Semantic. Source images can be resized before encoding using
 When `mask_attention` is connected, Qwen receives the original image plus a
 separate spatial visibility map. At the native Qwen3-VL patch encoder, negative
 boosts attenuate the selected patches (-10 = 0%, -5 = 50%, 0 and above = 100%);
-fully hidden patches are suppressed between vision-transformer layers and
-before each Q/K/V attention projection, preventing positional embeddings from
-reintroducing hidden-region signals in the first attention block. Main and
-DeepStack outputs are also weighted. No colored or gray IMAGE composite is fed to
+fully hidden patches are excluded as attention **keys** using -infinity
+logit bias, while partially visible keys receive log(visibility) as a soft
+attention prior. Qwen's bilinear resize is accounted for conservatively: any
+patch footprint overlapping a hard-hidden source region is fully blocked.
+Hidden patch features are also suppressed between transformer layers. Main and
+DeepStack outputs are weighted. No colored or gray IMAGE composite is fed to
 Qwen. This does not alter VAE/RoPE attention behavior. The masking path relies
 on ComfyUI's native Qwen3-VL implementation and raises a compatibility error if
 its encoder contract changes; GPU results require verification.
@@ -128,9 +130,12 @@ Prompt Creator `image_analysis_mode` defaults to `full` (original images).
 `masked` applies each reference's own spatial visibility map during Qwen
 generation, for all chained references, whether or not their Vision path
 is enabled. It never substitutes a colored preview for an original image.
-Prompt Creator reports requested/applied mask counts and the number of attenuated
-Qwen patches in `creator_info`; mismatches raise an error rather than silently
-ignoring the masks.
+Prompt Creator reports requested/applied mask counts and exact per-image
+patch statistics (`total`, `blocked`, `partial`) in `creator_info`; mismatches
+raise an error rather than silently ignoring the masks. Tests cover key-exclusion
+invariance, fractional contributions, fully masked sequences, and a synthetic
+patchify/attention/DeepStack integration path. End-to-end GPU validation against
+the installed ComfyUI/Qwen weights remains required.
 
 Old saved mode values (`reference`, `style`, `context`, internal names) are
 **not silently mapped** to these modes. Migrate outdated workflows explicitly.
