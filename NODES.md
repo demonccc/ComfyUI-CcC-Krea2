@@ -179,6 +179,7 @@ Required inputs/controls:
 | clip | CLIP | — |
 | references | KREA2_REFERENCE_CHAIN | optional |
 | mode | enhance_t2i/i2i, create_from_image_t2i/i2i, create_from_theme_t2i/i2i, none | enhance_t2i |
+| image_analysis_mode | full, masked | full |
 | instructions | text | empty |
 | thinking | boolean | false |
 | max_tokens | 32..32768, step 32 | 512 |
@@ -233,7 +234,7 @@ created_prompt is always post-processed before it reaches Edit. Visible referenc
 - "Krea Image N" is normalized to "Image N";
 - the internal reference edit image must be converted into explicit scene instructions and must not be named in the final prompt.
 
-Prompt Creator inspects only Visual Reference entries, and its `references` output passes the complete mixed chain through unchanged.
+Prompt Creator analyzes every source from the ordered reference chain once. With `image_analysis_mode=full`, it sees original images. With `masked`, it also forwards each reference's spatial mask to the native Qwen3-VL vision encoder, suppressing hidden patch features without recoloring the input. References without masks remain unchanged. The `references` output passes the chain through unchanged.
 
 ## Krea2 CcC Edit
 
