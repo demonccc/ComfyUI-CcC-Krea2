@@ -830,6 +830,7 @@
       },
       "widgets_values": [
         "create_from_image_i2i",
+        "full",
         "Image 1 defines the pose, body action, camera, and environment. Image 2 supplies the person's identity, face, physique and proportions only. Image 3 is authoritative for the complete clothing, layers, patterns, fabrics, shoes, colors, and accessories. Describe one final photograph with all garment details explicitly, preserving the identity from Image 2, clothing from Image 3, and pose and composition from Image 1. Do not add people.",
         true,
         4096,
