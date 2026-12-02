@@ -119,13 +119,16 @@ class CcCKrea2Reference:
             }
             if "vision_weight" in kwargs:
                 vision_kwargs["weight"] = kwargs["vision_weight"]
-            # Reuse the exact same ordered regions as VAE/RoPE. Positive boosts
-            # preserve the source pixels; negative boosts attenuate toward the
-            # configured neutral color before Qwen encodes its visual tokens.
+            # Vision masking is independent of the user-selected composite preview
+            # color. Never feed the preview's colored silhouette into Qwen: it can
+            # become a learned part of the generated scene. Negative boosts instead
+            # fade the selected pixels toward fixed achromatic neutral gray.
+            # Visual/VAE conditioning still uses the untouched source image and
+            # its separate spatial attention weight map.
             vision_image = (
                 _composite_attention_image(
                     image, mask_attention.regions,
-                    composite_color=mask_attention.composite_color,
+                    composite_color="#808080",
                 ) if mask_attention is not None else image
             )
             resize = bool(kwargs.get("vision_resize", True))
@@ -137,7 +140,7 @@ class CcCKrea2Reference:
                 if max(height, width) > max_edge:
                     scale = max_edge / float(max(height, width))
                     vision_image = resize_tensor(
-                        image, max(1, round(height * scale)), max(1, round(width * scale)), "bicubic"
+                        vision_image, max(1, round(height * scale)), max(1, round(width * scale)), "bicubic"
                     )
             chain, vision_info = self._vision.process(
                 image=vision_image, previous_references=chain, **vision_kwargs)
