@@ -9,6 +9,7 @@ import torch
 
 from ..constants import NODE_CATEGORY
 from .edit_reference_types import EditReferenceChain, ImageReferenceEntry, VisualReferenceEntry, VisionReferenceEntry
+from ..vision_spatial_mask import spatial_vision_masks
 
 
 ANALYSIS_IMAGE_MODES = ("full", "masked")
@@ -140,11 +141,12 @@ def _normalize_created_prompt(text: str) -> str:
 def _collect_analysis_images(
     references: EditReferenceChain,
     image_analysis_mode: str = "full",
-) -> Tuple[List[torch.Tensor], List[str], List[str]]:
-    """Analyze each source once, selecting the original or masked view."""
+) -> Tuple[List[torch.Tensor], List[str], List[str], List[Optional[torch.Tensor]]]:
+    """Analyze each original source once; masks are transported to Qwen patches."""
     if image_analysis_mode not in ANALYSIS_IMAGE_MODES:
         raise ValueError(f"Invalid image_analysis_mode: {image_analysis_mode!r}")
     images: List[torch.Tensor] = []
+    visibility_maps: List[Optional[torch.Tensor]] = []
     mapping_lines: List[str] = []
     warnings: List[str] = []
     for entry in references.entries:
@@ -159,17 +161,14 @@ def _collect_analysis_images(
             entry.source_image if isinstance(entry, VisionReferenceEntry) and entry.source_image is not None
             else entry.image
         )
+        visibility = None
         if image_analysis_mode == "masked":
-            if isinstance(entry, VisualReferenceEntry) and entry.analysis_masked_image is not None:
-                original = entry.analysis_masked_image
-            elif isinstance(entry, VisionReferenceEntry) and entry.source_image is not None:
-                # Vision-only references already carry their independently masked
-                # image, while source_image stores the untouched original.
-                original = entry.image
+            visibility = getattr(entry, "vision_visibility_map", None)
         images.append(original)
+        visibility_maps.append(visibility)
         index = len(images)
         mapping_lines.append(f"Vision input {index} = Image {index}.")
-    return images, mapping_lines, warnings
+    return images, mapping_lines, warnings, visibility_maps
 
 
 def _edit_image_slot_map(references: EditReferenceChain) -> List[Optional[int]]:
@@ -296,8 +295,8 @@ class CcCKrea2EditPromptCreator:
 
         if image_analysis_mode not in ANALYSIS_IMAGE_MODES:
             raise ValueError(f"[Krea2 CcC Edit Prompt Creator] Invalid image_analysis_mode: {image_analysis_mode!r}")
-        images, mapping_lines, warnings = (
-            ([], [], []) if mode in ("enhance_t2i", "enhance_i2i")
+        images, mapping_lines, warnings, visibility_maps = (
+            ([], [], [], []) if mode in ("enhance_t2i", "enhance_i2i")
             else _collect_analysis_images(references, image_analysis_mode=image_analysis_mode)
         )
         # The Prompt Creator does not change which references reach Edit.
@@ -351,17 +350,18 @@ class CcCKrea2EditPromptCreator:
             generation_prompt,
             **tokenize_kwargs,
         )
-        generated_ids = clip.generate(
-            tokens,
-            do_sample=True,
-            max_length=int(max_tokens),
-            temperature=float(temperature),
-            top_k=64,
-            top_p=float(top_p),
-            min_p=0.05,
-            repetition_penalty=1.05,
-            seed=int(seed),
-        )
+        with spatial_vision_masks(visibility_maps):
+            generated_ids = clip.generate(
+                tokens,
+                do_sample=True,
+                max_length=int(max_tokens),
+                temperature=float(temperature),
+                top_k=64,
+                top_p=float(top_p),
+                min_p=0.05,
+                repetition_penalty=1.05,
+                seed=int(seed),
+            )
         raw_output = str(clip.decode(generated_ids)).strip()
         raw_created_prompt, thinking_text = _split_generated_text(
             clip, generated_ids, generation_prompt, thinking_enabled=bool(thinking)
@@ -406,6 +406,7 @@ class CcCKrea2EditPromptCreator:
             f"Preset: {_resolve_preset(str(mode)) or 'none'}",
             f"Visual Reference Chain Entries: {len(references.entries)}",
             f"Images Analyzed: {len(images)}",
+            f"Spatial Vision Masks: {sum(v is not None for v in visibility_maps)}",
             f"Max Tokens: {int(max_tokens)}",
             f"Temperature: {float(temperature):.2f}",
             f"Top P: {float(top_p):.2f}",
