@@ -409,6 +409,7 @@ class CcCKrea2EditPromptCreator:
             f"Spatial Vision Masks Requested: {sum(v is not None and bool(torch.any(v < 1)) for v in visibility_maps)}",
             f"Spatial Vision Masks Applied: {spatial_stats['applied']}",
             f"Spatial Vision Masked Patch Counts: {spatial_stats['masked_patch_counts']}",
+            f"Spatial Vision Patch Statistics (total/blocked/partial): {spatial_stats['patch_stats']}",
             f"Max Tokens: {int(max_tokens)}",
             f"Temperature: {float(temperature):.2f}",
             f"Top P: {float(top_p):.2f}",
