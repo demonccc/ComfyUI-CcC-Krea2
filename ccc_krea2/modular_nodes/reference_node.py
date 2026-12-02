@@ -93,6 +93,12 @@ class CcCKrea2Reference:
                     selection, torch.full_like(attention_weight_map, float(region.boost)),
                     attention_weight_map
                 )
+        # Keep the masked analysis view with each reference, so Prompt Creator
+        # can choose full or masked independently for every chained reference.
+        analysis_masked_image = (
+            _composite_attention_image(image, mask_attention.regions, composite_color="#808080")
+            if mask_attention is not None else None
+        )
         if vae_rope_enable:
             visual_kwargs = {
                 name: kwargs["vae_rope_" + name]
@@ -109,7 +115,8 @@ class CcCKrea2Reference:
                 **visual_kwargs)
             if attention_weight_map is not None:
                 chain = EditReferenceChain(chain.entries[:-1] + (
-                    replace(chain.entries[-1], attention_weight_map=attention_weight_map),
+                    replace(chain.entries[-1], attention_weight_map=attention_weight_map,
+                            analysis_masked_image=analysis_masked_image),
                 ))
         if vision_enable:
             vision_kwargs = {
@@ -125,12 +132,7 @@ class CcCKrea2Reference:
             # fade the selected pixels toward fixed achromatic neutral gray.
             # Visual/VAE conditioning still uses the untouched source image and
             # its separate spatial attention weight map.
-            vision_image = (
-                _composite_attention_image(
-                    image, mask_attention.regions,
-                    composite_color="#808080",
-                ) if mask_attention is not None else image
-            )
+            vision_image = analysis_masked_image if analysis_masked_image is not None else image
             resize = bool(kwargs.get("vision_resize", True))
             max_edge = int(kwargs.get("vision_max_edge", 768))
             if resize:
