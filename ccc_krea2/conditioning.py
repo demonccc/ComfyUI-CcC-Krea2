@@ -330,6 +330,33 @@ def apply_vision_weights_to_conditioning(
     return result
 
 
+def _excluded_edit_vision_rows(
+    vision_row_spans: List[Tuple[int, int]],
+    merged_visibility: List[Any],
+) -> List[int]:
+    """Select fully invisible Qwen image tokens for removal from Edit context.
+
+    The Qwen vision merger emits one token per 2x2 group of image patches.
+    Leaving those tokens in conditioning with zeroed visual features may
+    introduce a neutral/gray-looking patch in the generated scene. Drop them
+    entirely; partially visible tokens are retained.
+    """
+    if len(merged_visibility) != len(vision_row_spans):
+        raise ValueError(f"{LOGGER_PREFIX} Edit Vision visibility/image span count mismatch.")
+    excluded = []
+    for (start, end), weight in zip(vision_row_spans, merged_visibility):
+        if weight is None:
+            continue
+        values = weight.detach().flatten()
+        if values.numel() != end - start:
+            raise ValueError(
+                f"{LOGGER_PREFIX} Edit Vision masked merger tokens ({values.numel()}) "
+                f"do not match Qwen image span ({end-start})."
+            )
+        excluded.extend(start + i for i in torch.nonzero(values <= 0.0).flatten().tolist())
+    return excluded
+
+
 def encode_krea2_qwen_context(
     clip: Any,
     prompt: str,
@@ -361,7 +388,7 @@ def encode_krea2_qwen_context(
     # Edit uses the ORIGINAL spatial patch visibility path (from 7e7ea10),
     # never the experimental Prompt Creator key-attention hooks.
     visibility_maps = [item.get("vision_visibility_map") for item in physical_image_map]
-    with spatial_vision_masks(visibility_maps, mode="edit"):
+    with spatial_vision_masks(visibility_maps, mode="edit") as spatial_stats:
         conditioning = clip.encode_from_tokens_scheduled(tokens)
 
     is_test_env = test_mode or getattr(clip, "is_test_dummy", False) or type(clip).__name__.startswith("Dummy")
@@ -392,12 +419,23 @@ def encode_krea2_qwen_context(
                         f"exceeds encoded conditioning sequence length ({pos_rows_before})."
                     )
 
+    # Exclude completely masked image tokens from Edit, instead of leaving
+    # zeroed/neutral placeholders that can show up as gray regions.
+    # Semantic still removes all its image rows, by design.
+    blocked_edit_rows = _excluded_edit_vision_rows(
+        vision_row_spans, spatial_stats["edit_merged_visibility"]
+    )
+    if blocked_edit_rows:
+        warnings_list.append(
+            f"Edit Vision masked tokens removed from conditioning: {len(blocked_edit_rows)}."
+        )
+
     # Encode both modes with exactly the same multimodal Qwen input.
-    # Semantic removes only its image rows from either conditioning branch.
+    # Semantic removes all image rows and Visual removes only fully hidden rows.
     # Text rows (including the user's prompt and optional instruction) are
     # preserved after Qwen has processed the image. No text generation occurs.
     if conditioning and physical_image_map:
-        semantic_indices = []
+        semantic_indices = list(blocked_edit_rows)
         for (start, end), item in zip(vision_row_spans, physical_image_map):
             spec = item.get("spec")
             mode = str(getattr(spec, "vision_reference_mode", "visual") or "visual")
