@@ -22,6 +22,9 @@ class EncodedQwenContext:
     token_stream_key: str = "qwen3vl"
     template_prefix_rows_removed: int = 0
     removed_row_indices: List[int] = field(default_factory=list)
+    masked_vision_rows_removed: int = 0
+    masked_vision_patches_blocked: int = 0
+    masked_vision_patches_partial: int = 0
 
 
 try:
@@ -488,6 +491,13 @@ def encode_krea2_qwen_context(
         token_stream_key=stream_key,
         template_prefix_rows_removed=template_end,
         removed_row_indices=removed_row_indices,
+        masked_vision_rows_removed=len(blocked_edit_rows),
+        masked_vision_patches_blocked=sum(
+            stat["blocked"] for stat in spatial_stats["patch_stats"]
+        ),
+        masked_vision_patches_partial=sum(
+            stat["partial"] for stat in spatial_stats["patch_stats"]
+        ),
     )
 
 
