@@ -269,3 +269,40 @@ def test_non_thinking_behavior_remains_single_pass():
     )
     assert created == "The woman wears a blue dress."
     assert thinking == ""
+
+
+def test_masked_mode_keeps_source_pixels_and_transports_all_reference_masks(monkeypatch):
+    from ccc_krea2 import vision_spatial_mask as spatial
+    observed = {}
+
+    class InspectingClip(_FakeClip):
+        def generate(self, tokens, **kwargs):
+            state = spatial._ACTIVE.get()
+            observed["masks"] = list(state["masks"]) if state else None
+            return super().generate(tokens, **kwargs)
+
+    monkeypatch.setattr(spatial, "_install", lambda: None)
+    mask1 = torch.zeros(1, 32, 48)
+    mask2 = torch.ones(1, 32, 48)
+    source1 = _image(0.2)
+    source2 = _image(0.8)
+    chain = VisualReferenceChain((
+        VisualReferenceEntry(image=source1, vision_visibility_map=mask1),
+        VisualReferenceEntry(image=source2, vision_visibility_map=mask2),
+    ))
+    clip = InspectingClip()
+    CcCKrea2EditPromptCreator().create(
+        clip=clip, references=chain, mode="create_from_image_i2i",
+        image_analysis_mode="masked", instructions="Describe references."
+    )
+    assert clip.tokenize_kwargs["images"][0] is source1
+    assert clip.tokenize_kwargs["images"][1] is source2
+    assert observed["masks"][0] is mask1
+    assert observed["masks"][1] is mask2
+
+    observed.clear()
+    CcCKrea2EditPromptCreator().create(
+        clip=clip, references=chain, mode="create_from_image_i2i",
+        image_analysis_mode="full", instructions="Describe references."
+    )
+    assert observed["masks"] is None
