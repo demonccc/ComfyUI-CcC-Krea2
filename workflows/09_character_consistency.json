@@ -321,8 +321,7 @@
         1,
         true,
         768,
-        "visual",
-        ""
+        "visual"
       ],
       "title": "Scene Reference"
     },
@@ -389,8 +388,7 @@
         1,
         true,
         768,
-        "visual",
-        ""
+        "visual"
       ],
       "title": "Subject Reference"
     },
