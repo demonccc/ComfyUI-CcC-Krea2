@@ -19,6 +19,7 @@ class MaskChain:
     geometry: Tuple[int, int, int]  # batch, height, width
     combined: torch.Tensor
     regions: Tuple[AttentionRegion, ...]
+    composite_color: str = "#000000"
 
 
 def _sam31_mask(image, prompt, confidence, model, clip):
@@ -166,7 +167,7 @@ class CcCKrea2Mask:
         else:
             combined = mask
             regions = ()
-        chain = MaskChain(geometry, combined, regions + (AttentionRegion(mask, float(boost)),))
+        chain = MaskChain(geometry, combined, regions + (AttentionRegion(mask, float(boost)),), composite_color)
         composite_image = _composite_attention_image(image, chain.regions, composite_color)
         info = f"Mask source: {source}; inverted: {bool(invert)}; regions: {len(chain.regions)}; last boost: {boost:.2f}; composite: {composite_color}"
         return image, combined, chain, composite_image, info
