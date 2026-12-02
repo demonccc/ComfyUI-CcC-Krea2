@@ -40,6 +40,7 @@ def build_vision_reference_spec(entry: VisionReferenceEntry) -> ReferenceSpec:
         include_in_vision=True,
         vision_weight=float(entry.vision_weight),
         vision_reference_mode=entry.mode,
+        vision_visibility_map=entry.vision_visibility_map,
     )
 
 
