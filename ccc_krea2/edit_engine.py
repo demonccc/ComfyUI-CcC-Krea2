@@ -157,6 +157,7 @@ def run_krea2_edit_orchestrator(
                     "style_group_id": None,
                     "crop_tile_index": None,
                     "image": vis_img,
+                    "vision_visibility_map": getattr(spec, "vision_visibility_map", None),
                     "spec": spec,
                 }
             )
@@ -175,6 +176,7 @@ def run_krea2_edit_orchestrator(
                         "style_group_id": None,
                         "crop_tile_index": None,
                         "image": vis_img,
+                        "vision_visibility_map": getattr(spec, "vision_visibility_map", None),
                         "spec": spec,
                     }
                 )
