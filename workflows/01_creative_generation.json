@@ -531,8 +531,7 @@
         1,
         true,
         768,
-        "visual",
-        "Use only atmosphere, colors, materials, camera language and lighting as inspiration."
+        "visual"
       ],
       "title": "Reference"
     },
