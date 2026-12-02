@@ -54,7 +54,6 @@ class ReferenceSpec:
     # Qwen Vision reference processing
     vision_reference_mode: str = ""
     vision_weight: float = 1.0
-    vision_visibility_map: Optional[torch.Tensor] = None
 
 
     @property
