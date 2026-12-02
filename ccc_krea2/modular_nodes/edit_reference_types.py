@@ -19,6 +19,7 @@ class VisualReferenceEntry:
     image: Optional[torch.Tensor] = None
     boost: float = 0.0
     attention_weight_map: Optional[torch.Tensor] = None
+    analysis_masked_image: Optional[torch.Tensor] = None
     reference_fit: str = "native"
     rope_mode: str = "spatial"
     reference_stack: str = "overlay"
