@@ -11,6 +11,8 @@ from ..constants import NODE_CATEGORY
 from .edit_reference_types import EditReferenceChain, ImageReferenceEntry, VisualReferenceEntry, VisionReferenceEntry
 
 
+ANALYSIS_IMAGE_MODES = ("full", "masked")
+
 PROMPT_CREATOR_MODES = ("enhance_t2i", "enhance_i2i", "create_from_image_t2i", "create_from_image_i2i", "create_from_theme_t2i", "create_from_theme_i2i", "none")
 
 PRESET_TEMPLATES = {
@@ -137,8 +139,11 @@ def _normalize_created_prompt(text: str) -> str:
 
 def _collect_analysis_images(
     references: EditReferenceChain,
+    image_analysis_mode: str = "full",
 ) -> Tuple[List[torch.Tensor], List[str], List[str]]:
-    """Analyze every source in the single ordered reference chain once."""
+    """Analyze each source once, selecting the original or masked view."""
+    if image_analysis_mode not in ANALYSIS_IMAGE_MODES:
+        raise ValueError(f"Invalid image_analysis_mode: {image_analysis_mode!r}")
     images: List[torch.Tensor] = []
     mapping_lines: List[str] = []
     warnings: List[str] = []
@@ -150,10 +155,18 @@ def _collect_analysis_images(
         if entry.image is None:
             warnings.append("Reference has no source image.")
             continue
-        images.append(
+        original = (
             entry.source_image if isinstance(entry, VisionReferenceEntry) and entry.source_image is not None
             else entry.image
         )
+        if image_analysis_mode == "masked":
+            if isinstance(entry, VisualReferenceEntry) and entry.analysis_masked_image is not None:
+                original = entry.analysis_masked_image
+            elif isinstance(entry, VisionReferenceEntry) and entry.source_image is not None:
+                # Vision-only references already carry their independently masked
+                # image, while source_image stores the untouched original.
+                original = entry.image
+        images.append(original)
         index = len(images)
         mapping_lines.append(f"Vision input {index} = Image {index}.")
     return images, mapping_lines, warnings
@@ -217,6 +230,7 @@ class CcCKrea2EditPromptCreator:
             "required": {
                 "clip": ("CLIP",),
                 "mode": (PROMPT_CREATOR_MODES, {"default": "enhance_t2i"}),
+                "image_analysis_mode": (ANALYSIS_IMAGE_MODES, {"default": "full", "tooltip": "Analyze all references as original images (full) or using their attention masks (masked)."}),
                 "instructions": (
                     "STRING",
                     {
@@ -265,6 +279,7 @@ class CcCKrea2EditPromptCreator:
         clip: Any,
         references: Optional[EditReferenceChain] = None,
         mode: str = "enhance_t2i",
+        image_analysis_mode: str = "full",
         instructions: str = "",
         thinking: bool = False,
         max_tokens: int = 512,
@@ -279,9 +294,11 @@ class CcCKrea2EditPromptCreator:
                 "[Krea2 CcC Edit Prompt Creator] references must be a EditReferenceChain."
             )
 
+        if image_analysis_mode not in ANALYSIS_IMAGE_MODES:
+            raise ValueError(f"[Krea2 CcC Edit Prompt Creator] Invalid image_analysis_mode: {image_analysis_mode!r}")
         images, mapping_lines, warnings = (
             ([], [], []) if mode in ("enhance_t2i", "enhance_i2i")
-            else _collect_analysis_images(references)
+            else _collect_analysis_images(references, image_analysis_mode=image_analysis_mode)
         )
         # The Prompt Creator does not change which references reach Edit.
         combined_references = references
@@ -379,6 +396,7 @@ class CcCKrea2EditPromptCreator:
         info_lines = ([f"ERROR: {error}", ""] if error else []) + [
             "=== Krea2 CcC Edit Prompt Creator ===",
             f"Mode: {mode}",
+            f"Image Analysis Mode: {image_analysis_mode}",
             f"Thinking: {'enabled' if thinking else 'disabled'}",
             "Thinking Strategy: one-pass explicit ANALYSIS / FINAL PROMPT (no fallback)",
             f"Thinking Output: {'present' if thinking_text else ('empty' if thinking else 'disabled')}",
