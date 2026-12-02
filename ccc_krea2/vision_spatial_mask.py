@@ -170,42 +170,51 @@ def _spatial_preprocess(self, embed, device):
         embed["data"], patch_size=16,
         image_mean=[0.5, 0.5, 0.5], image_std=[0.5, 0.5, 0.5],
     )
-    legacy_edit = state.get("mode") == "edit"
+    edit_mode = state.get("mode") == "edit"
     patches, merged = _patch_visibility(
-        visibility, grid, device, conservative_halo=not legacy_edit
+        visibility, grid, device, conservative_halo=True
     )
     hard_visible = (patches > 0).float()
     # Hooks are attached to a shared model instance. Serialize masked encoder
     # calls so another Comfy execution cannot observe these temporary hooks.
     with _VISUAL_LOCK, ExitStack() as stack:
-        handles = [
-            self.visual.patch_embed.register_forward_pre_hook(
-                lambda module, args: _pre_patch(module, args, patches)
-            ),
-            self.visual.patch_embed.register_forward_hook(
-                lambda module, args, out: _post_patch(module, args, out, patches)
-            ),
-            self.visual.merger.register_forward_hook(
-                lambda module, args, out: _post_merged(module, args, out, merged)
-            ),
-        ]
+        handles = []
+        if not edit_mode:
+            # Prompt Creator's experimental feature-suppression path is unchanged.
+            handles.extend([
+                self.visual.patch_embed.register_forward_pre_hook(
+                    lambda module, args: _pre_patch(module, args, patches)
+                ),
+                self.visual.patch_embed.register_forward_hook(
+                    lambda module, args, out: _post_patch(module, args, out, patches)
+                ),
+                self.visual.merger.register_forward_hook(
+                    lambda module, args, out: _post_merged(module, args, out, merged)
+                ),
+            ])
         for block in self.visual.blocks:
-            if not legacy_edit:
-                # Experimental Prompt-only key attention blocking. Edit retains
-                # its exact original patch feature masking without these hooks.
-                handles.append(block.attn.register_forward_pre_hook(
-                    lambda module, args, kwargs: _pre_attention(
-                        module, args, kwargs, patches
-                    ),
-                    with_kwargs=True,
-                ))
-            handles.append(block.register_forward_hook(
-                lambda module, args, out: _post_block(module, args, out, hard_visible)
+            # In Edit, remove masked keys from attention but do not generate
+            # zero/neutral patch embeddings. Those can propagate as gray visual
+            # features through the Qwen transformer. Fully hidden merged
+            # positions are removed later from Edit's conditioning.
+            handles.append(block.attn.register_forward_pre_hook(
+                lambda module, args, kwargs: _pre_attention(
+                    module, args, kwargs, patches
+                ),
+                with_kwargs=True,
             ))
-        if self.visual.deepstack_merger_list is not None:
+            if not edit_mode:
+                handles.append(block.register_forward_hook(
+                    lambda module, args, out: _post_block(
+                        module, args, out, hard_visible
+                    )
+                ))
+        if not edit_mode and self.visual.deepstack_merger_list is not None:
             for merger in self.visual.deepstack_merger_list:
                 handles.append(merger.register_forward_hook(
-                    lambda module, args, out: _post_merged(module, args, out, merged)
+                    lambda module, args, out: _post_merged(
+                        module, args, out, merged
+                    )
                 ))
         for handle in handles:
             stack.callback(handle.remove)
@@ -217,10 +226,9 @@ def _spatial_preprocess(self, embed, device):
         "blocked": int((patches == 0).sum().item()),
         "partial": int(((patches > 0) & (patches < 1)).sum().item()),
     })
-    if legacy_edit:
-        # A zeroed visual embedding is still a token in the final Qwen
-        # conditioning. Edit must REMOVE such tokens, not represent the
-        # hidden source region with blank/gray-looking features.
+    if edit_mode:
+        # Remove fully excluded merged tokens downstream instead of creating
+        # zero-valued visual features at the Qwen patch or merger stages.
         state["edit_merged_visibility"][index] = merged.detach().cpu()
     return features, {"grid": grid, "deepstack": deepstack}
 
