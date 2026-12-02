@@ -125,7 +125,7 @@ class CcCKrea2Reference:
             vision_image = (
                 _composite_attention_image(
                     image, mask_attention.regions,
-                    composite_color=str(kwargs.get("vision_neutral_color", "#000000")),
+                    composite_color=mask_attention.composite_color,
                 ) if mask_attention is not None else image
             )
             resize = bool(kwargs.get("vision_resize", True))
