@@ -45,6 +45,9 @@ def test_boost_inputs_are_signed_and_increment_by_tenth():
         assert spec[1]["max"] == 10.0
         assert spec[1]["step"] == 0.1
 
+    assert CcCKrea2Mask.INPUT_TYPES()["required"]["boost"][1]["display"] == "slider"
+    assert "display" not in CcCKrea2Mask.INPUT_TYPES()["required"]["confidence"][1]
+
     bias = bias_for(boosts=[0.1])
     torch.testing.assert_close(
         bias[0, 0, 7:, 3:7],
@@ -144,8 +147,8 @@ def test_mask_composite_effective_boost_last_region_wins():
     assert len(third.regions) == 3
     # The last region overrides even Boost +10; outside it is Boost -3 or +10.
     assert composite[0, 1, 1, 0].item() == pytest.approx(0.0)
-    assert composite[0, 0, 0, 0].item() == pytest.approx(0.3325)
-    assert composite[0, 0, 3, 0].item() == pytest.approx(0.95)
+    assert composite[0, 0, 0, 0].item() == pytest.approx(0.7)
+    assert composite[0, 0, 3, 0].item() == pytest.approx(1.0)
 
 
 def test_mask_composite_color_and_unselected_pixels():
@@ -157,8 +160,8 @@ def test_mask_composite_color_and_unselected_pixels():
         source, source="mask", mask=selection, boost=10,
         composite_color="#FF0000",
     )
-    # Selected Boost +10 is tinted slightly; unselected pixels remain original.
-    torch.testing.assert_close(composite[0, 0, 0], torch.tensor([1.0, 0.95, 0.95]))
+    # Positive Boost preserves the pixels; unselected pixels also stay intact.
+    torch.testing.assert_close(composite[0, 0, 0], torch.ones(3))
     torch.testing.assert_close(composite[0, 1, 1], torch.ones(3))
 
 
@@ -277,7 +280,7 @@ def test_inverted_mask_overrides_previous_boost_with_last_mask_wins():
     torch.testing.assert_close(final.regions[-1].mask, effective_second_mask)
     assert len(final.regions) == 2
     # Pixel (0,0) is excluded by inversion so earlier +3 remains.
-    assert composite[0, 0, 0, 0].item() == pytest.approx(1.0 - (1.0 - 0.95 * 0.65))
+    assert composite[0, 0, 0, 0].item() == pytest.approx(1.0)
     # Pixel (0,1) belongs to both but inverted -10 wins.
     assert composite[0, 0, 1, 0].item() == pytest.approx(0.0)
 
@@ -365,3 +368,63 @@ def test_positive_ten_regional_token_block_preserves_full_strength():
     )
     torch.testing.assert_close(bias[0, 0, 7:, 3], torch.full((8,), math.log(10.0)))
     assert (bias[0, 0, 7:, 4:7] == 0).all()
+
+
+def test_vision_mask_attenuates_before_qwen_resize_and_keeps_visual_boost():
+    from ccc_krea2.modular_nodes.mask_node import CcCKrea2Mask
+    from ccc_krea2.modular_nodes.reference_node import CcCKrea2Reference
+
+    image = torch.ones((1, 4, 4, 3))
+    half = torch.zeros((1, 4, 4))
+    half[:, :, :2] = 1
+    mask_chain = CcCKrea2Mask().process(
+        image, source="mask", mask=half, boost=-5, composite_color="#000000",
+    )[2]
+    references, _ = CcCKrea2Reference().process(
+        image=image, mask_attention=mask_chain,
+        vae_rope_enable=True, vision_enable=True, vision_resize=False,
+    )
+    assert references.entries[0].attention_weight_map[0, 0, 0].item() == -5
+    vision = references.entries[1].image
+    torch.testing.assert_close(vision[:, :, :2], torch.full_like(vision[:, :, :2], 0.5))
+    torch.testing.assert_close(vision[:, :, 2:], torch.ones_like(vision[:, :, 2:]))
+    assert "vision_instruction" not in CcCKrea2Reference.INPUT_TYPES()["required"]
+
+
+def test_vision_mask_chains_last_region_wins_and_positive_is_neutral():
+    from ccc_krea2.modular_nodes.mask_node import CcCKrea2Mask
+    from ccc_krea2.modular_nodes.reference_node import CcCKrea2Reference
+
+    image = torch.ones((1, 4, 4, 3))
+    first = torch.zeros((1, 4, 4)); first[:, :, :2] = 1
+    second = torch.zeros((1, 4, 4)); second[:, 1:3, 1:3] = 1
+    node = CcCKrea2Mask()
+    chain = node.process(image, source="mask", mask=first, boost=-10)[2]
+    chain = node.process(image, source="mask", mask=second, boost=5,
+                         previous_mask_attention=chain)[2]
+    refs, _ = CcCKrea2Reference().process(
+        image=image, mask_attention=chain, vae_rope_enable=False,
+        vision_enable=True, vision_resize=False,
+    )
+    result = refs.entries[0].image
+    assert result[0, 0, 0, 0].item() == pytest.approx(0)
+    assert result[0, 1, 1, 0].item() == pytest.approx(1)
+    assert result[0, 0, 3, 0].item() == pytest.approx(1)
+
+
+def test_vision_minus_ten_uses_composite_color_and_zero_to_positive_unchanged():
+    from ccc_krea2.modular_nodes.mask_node import CcCKrea2Mask
+    from ccc_krea2.modular_nodes.reference_node import CcCKrea2Reference
+
+    image = torch.ones((1, 4, 4, 3))
+    selected = torch.zeros((1, 4, 4)); selected[:, :, :2] = 1
+    chain = CcCKrea2Mask().process(
+        image, source="mask", mask=selected, boost=-10, composite_color="#FF0000",
+    )[2]
+    refs, _ = CcCKrea2Reference().process(
+        image=image, mask_attention=chain, vae_rope_enable=False,
+        vision_enable=True, vision_resize=False,
+    )
+    result = refs.entries[0].image
+    torch.testing.assert_close(result[0, 0, 0], torch.tensor([1., 0., 0.]))
+    torch.testing.assert_close(result[0, 0, 3], torch.ones(3))
