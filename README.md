@@ -51,7 +51,7 @@ Visual Reference --> Vision Reference --> Visual Reference
 Size Resolver -------> Latent --------------^
 ~~~
 
-The unified Reference accepts chained `mask_attention` regional Boosts, with **Last Mask Wins** priority. Masks must match the reference image geometry. These are reference-side attention controls, not Paint/Inpaint pixel replacement.
+The unified Reference accepts chained `mask_attention` regional Boosts, with **Last Mask Wins** priority. Masks must match the reference image geometry. Mask regional boosts affect VAE/RoPE attention, and negative values also attenuate Vision pixels before Qwen encoding; these are not Paint/Inpaint pixel replacements.
 
 The reference nodes can be chained in any order using `previous_references`; they expose one shared `references` output. Edit accepts a single `references` input. Appearance references go through VAE and (optionally) Qwen; Vision references are Qwen-only.
 
@@ -106,13 +106,19 @@ Neither mode runs Qwen text generation. Neither mode has a built-in descriptive
 prompt, an interpretation policy, a style/context extractor, or special sampling
 settings. They never append a generated image description to the user prompt.
 
-`instruction` is an optional, completely free user instruction. It is included
-as `Image N guidance: ...` only when nonempty, in **both** modes. An empty
-instruction emits no such text. The Edit positive prompt is otherwise unchanged.
+The unified Reference no longer exposes a Vision instruction field. Its Qwen
+input is conditioned directly by the supplied reference image and optional
+regional `mask_attention`.
 
 `vision_weight` scales retained visual rows (Visual only). It has no direct
 rows to scale in Semantic. Source images can be resized before encoding using
 `vision_resize` / `vision_max_edge`. VAE/RoPE positioning and Boost are separate.
+When `mask_attention` is connected, its regional boost values also attenuate
+Vision pixels **before** Qwen encoding: negative boosts fade the selected region
+toward the last Mask's `composite_color` by `abs(boost) / 10`, while boosts from
+0 to +10 leave the source pixels intact. Areas outside the masks are unchanged.
+This is a pixel-level filter, not removal of visual tokens. It does not alter
+the existing VAE/RoPE regional attention behavior.
 
 Old saved mode values (`reference`, `style`, `context`, internal names) are
 **not silently mapped** to these modes. Migrate outdated workflows explicitly.
@@ -292,8 +298,8 @@ index** and may be connected directly to a Reference's `image` input
 input. Compositing uses the full ordered Mask chain: the **last mask wins**
 where regions overlap. Pixels outside all masks remain unchanged in
 `composite_image`. Only masked pixels receive the selected overlay:
-Boost -5 is 90% composite color and Boost +5 is 5% composite color,
-with linear interpolation. The untouched `image`, union `mask`, and
+Boost -10 is 100% composite color, Boost -5 is 50%, and Boost 0 through
++10 is unchanged, with linear interpolation for negative values. The untouched `image`, union `mask`, and
 `mask_attention` outputs retain their prior behavior. The Reference's
 own global VAE/RoPE Boost remains independent of the image composite.
 
@@ -304,7 +310,7 @@ For Edit, connect the **last** Mask's `mask_attention` into
 the corresponding Reference image. Pixels outside regional masks retain
 Reference's global `boost`, whereas masked pixels take their own
 **absolute** `boost` (last-overlapping region wins). A regional boost
-of -5 hard-blocks direct target-to-reference attention for that region; zero is neutral.
+of -10 hard-blocks direct target-to-reference attention for that region; zero is neutral.
 
 To release SAM's GPU weights, set `unload_sam_model=true` **only in the
 last SAM3 Mask** of a sequential chain. This requests a targeted offload
