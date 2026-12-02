@@ -152,7 +152,7 @@ def test_masked_vision_encoder_is_invariant_to_hidden_source_pixels(monkeypatch)
 
         def forward(self, x, cu_seqlens=None, position_embeddings=None, optimized_attention=None):
             q, k, v = self.qkv(x).reshape(-1, 3, 8).unbind(1)
-            q = q.transpose(0, 1).unsqueeze(0).unsqueeze(0).reshape(1, 1, -1, 8)
+            q = q.reshape(1, 1, -1, 8)
             k = k.reshape(1, 1, -1, 8)
             v = v.reshape(1, 1, -1, 8)
             return self.proj(optimized_attention(q, k, v, 1, skip_reshape=True)[0])
