@@ -12,7 +12,7 @@ from ..constants import NODE_CATEGORY
 from ..geometry import resize_tensor
 from .edit_reference_types import EditReferenceChain, ImageReferenceEntry
 from .visual_reference_node import CcCKrea2VisualReference
-from .mask_node import MaskChain
+from .mask_node import MaskChain, _composite_attention_image
 from .vision_reference_node import CcCKrea2VisionReference
 
 
@@ -43,7 +43,7 @@ class CcCKrea2Reference:
         required["vision_resize"] = ("BOOLEAN", {"default": True})
         required["vision_max_edge"] = ("INT", {"default": 768, "min": 384, "max": 2048, "step": 64})
         for name, spec in vision["required"].items():
-            if name not in ("image", "weight"):
+            if name not in ("image", "weight", "instruction"):
                 required["vision_" + name] = spec
         optional = {
             "previous_references": ("KREA2_REFERENCE_CHAIN",),
@@ -115,11 +115,19 @@ class CcCKrea2Reference:
             vision_kwargs = {
                 name: kwargs["vision_" + name]
                 for name in CcCKrea2VisionReference.INPUT_TYPES()["required"]
-                if name not in ("image", "weight") and "vision_" + name in kwargs
+                if name not in ("image", "weight", "instruction") and "vision_" + name in kwargs
             }
             if "vision_weight" in kwargs:
                 vision_kwargs["weight"] = kwargs["vision_weight"]
-            vision_image = image
+            # Reuse the exact same ordered regions as VAE/RoPE. Positive boosts
+            # preserve the source pixels; negative boosts attenuate toward the
+            # configured neutral color before Qwen encodes its visual tokens.
+            vision_image = (
+                _composite_attention_image(
+                    image, mask_attention.regions,
+                    composite_color=str(kwargs.get("vision_neutral_color", "#000000")),
+                ) if mask_attention is not None else image
+            )
             resize = bool(kwargs.get("vision_resize", True))
             max_edge = int(kwargs.get("vision_max_edge", 768))
             if resize:
