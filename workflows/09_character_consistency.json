@@ -830,6 +830,7 @@
       },
       "widgets_values": [
         "create_from_image_i2i",
+        "full",
         "Image 1 shows the desired new pose, interaction, activity, camera perspective and setting. Image 2 is the canonical character: preserve their facial structure, eyes, hair, skin characteristics, body silhouette and proportions. Generate a natural detailed final-image description of this same character performing the action from Image 1 in its environment. Adopt no identity details from Image 1; clothing and environment may change according to Image 1.",
         true,
         4096,
