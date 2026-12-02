@@ -12,7 +12,8 @@ from ..constants import NODE_CATEGORY
 from ..geometry import resize_tensor
 from .edit_reference_types import EditReferenceChain, ImageReferenceEntry
 from .visual_reference_node import CcCKrea2VisualReference
-from .mask_node import MaskChain, _composite_attention_image
+from .mask_node import MaskChain
+from ..vision_spatial_mask import region_visibility_map
 from .vision_reference_node import CcCKrea2VisionReference
 
 
@@ -93,10 +94,10 @@ class CcCKrea2Reference:
                     selection, torch.full_like(attention_weight_map, float(region.boost)),
                     attention_weight_map
                 )
-        # Keep the masked analysis view with each reference, so Prompt Creator
-        # can choose full or masked independently for every chained reference.
-        analysis_masked_image = (
-            _composite_attention_image(image, mask_attention.regions, composite_color="#808080")
+        # Keep source IMAGE unchanged. Transport attention as a numeric spatial
+        # visibility map for Qwen, not as colored or neutralized pixels.
+        vision_visibility_map = (
+            region_visibility_map(image, mask_attention.regions)
             if mask_attention is not None else None
         )
         if vae_rope_enable:
@@ -116,7 +117,7 @@ class CcCKrea2Reference:
             if attention_weight_map is not None:
                 chain = EditReferenceChain(chain.entries[:-1] + (
                     replace(chain.entries[-1], attention_weight_map=attention_weight_map,
-                            analysis_masked_image=analysis_masked_image),
+                            vision_visibility_map=vision_visibility_map),
                 ))
         if vision_enable:
             vision_kwargs = {
@@ -126,13 +127,9 @@ class CcCKrea2Reference:
             }
             if "vision_weight" in kwargs:
                 vision_kwargs["weight"] = kwargs["vision_weight"]
-            # Vision masking is independent of the user-selected composite preview
-            # color. Never feed the preview's colored silhouette into Qwen: it can
-            # become a learned part of the generated scene. Negative boosts instead
-            # fade the selected pixels toward fixed achromatic neutral gray.
-            # Visual/VAE conditioning still uses the untouched source image and
-            # its separate spatial attention weight map.
-            vision_image = analysis_masked_image if analysis_masked_image is not None else image
+            # Qwen sees the original image; the native encoder receives the
+            # separate spatial map and suppresses selected patch features.
+            vision_image = image
             resize = bool(kwargs.get("vision_resize", True))
             max_edge = int(kwargs.get("vision_max_edge", 768))
             if resize:
@@ -149,11 +146,13 @@ class CcCKrea2Reference:
             if vae_rope_enable:
                 # One source image and one logical reference: the Vision preset
                 # augments the immediately preceding Visual entry in Edit.
-                paired_entry = replace(chain.entries[-1], paired_visual=True, source_image=image)
+                paired_entry = replace(chain.entries[-1], paired_visual=True, source_image=image,
+                                       vision_visibility_map=vision_visibility_map)
                 chain = EditReferenceChain(chain.entries[:-1] + (paired_entry,))
             if not vae_rope_enable:
                 chain = EditReferenceChain(chain.entries[:-1] + (
-                    replace(chain.entries[-1], source_image=image),
+                    replace(chain.entries[-1], source_image=image,
+                            vision_visibility_map=vision_visibility_map),
                 ))
             info.append(vision_info)
         if not vae_rope_enable and not vision_enable:
