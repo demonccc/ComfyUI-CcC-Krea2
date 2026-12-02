@@ -113,18 +113,17 @@ regional `mask_attention`.
 `vision_weight` scales retained visual rows (Visual only). It has no direct
 rows to scale in Semantic. Source images can be resized before encoding using
 `vision_resize` / `vision_max_edge`. VAE/RoPE positioning and Boost are separate.
-When `mask_attention` is connected, **Edit Vision** uses the original
-no-gray spatial patch masking implementation from commit `7e7ea10`.
-Reference passes the untouched image and numeric regional visibility map;
--10 blocks patches, -5 attenuates them 50%, and 0 or above is unchanged.
-The Edit path applies patch_embed, transformer-block, merger and DeepStack
-visibility hooks, using the original area-resized patch mapping. It does
-**not** invoke the newer experimental key-attention hooks. Fully hidden
-Qwen image-token positions are additionally **removed from Edit conditioning**
-after encoding; they must not survive as blank/neutral token placeholders
-that can produce gray regions in the generated scene. Partially visible
-tokens are retained, and Semantic still removes all image rows. The Edit
-report includes the number of blocked image tokens removed.
+When `mask_attention` is connected, **Edit Vision** receives the original
+image and a numeric visibility map; `-10` excludes affected patches from
+attention, `-5` downweights them, and `0` or above is neutral.
+Edit now applies **key-only attention exclusion** in Qwen's vision
+transformer instead of multiplying patch/merger/DeepStack features by zero.
+This avoids injecting unnatural empty (gray-like) visual feature vectors.
+Completely hidden merged image-token positions are removed from final
+Edit conditioning, including its negative branch. Partially visible tokens
+are retained; Semantic continues to remove all image-token rows after
+encoding. Edit's `edit_info` reports blocked/partial patches and removed
+image-token counts. VAE/RoPE masks are independent and unchanged.
 
 **Prompt Creator** has a separate experimental path. With
 `image_analysis_mode=full`, it analyzes every original image unmasked.
