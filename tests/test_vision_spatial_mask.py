@@ -2,7 +2,7 @@
 import torch
 
 from ccc_krea2.vision_spatial_mask import (
-    _patch_visibility, _post_block, _post_merged, region_visibility_map,
+    _patch_visibility, _post_block, _post_merged, _post_qkv, region_visibility_map,
 )
 from ccc_krea2.modular_nodes.mask_node import AttentionRegion
 
@@ -52,3 +52,13 @@ def test_merged_outputs_use_visibility_not_composite_rgb():
     assert torch.all(out[0] == 0)
     assert torch.all(out[1] == 0.5)
     assert torch.all(out[2:] == 1)
+
+
+def test_hidden_patch_qkv_cannot_carry_positional_or_visual_content():
+    # The model adds positional embeddings after patch_embed, before QKV.
+    qkv = torch.arange(24, dtype=torch.float32).view(4, 6)
+    visibility = torch.tensor([0.0, 0.5, 1.0, 1.0])
+    masked = _post_qkv(None, (), qkv, visibility)
+    assert torch.count_nonzero(masked[0]) == 0
+    assert torch.equal(masked[1], qkv[1] * 0.5)
+    assert torch.equal(masked[2:], qkv[2:])
