@@ -64,28 +64,30 @@ No alternate edit runtime is selected based on other installed custom nodes.
 
 ### Optional Prompt Creator
 
-Edit Prompt Creator is an optional pre-processing layer, not another edit runtime.
+Edit Prompt Creator is an optional multimodal Qwen3-VL **text-generation**
+layer; it does not change Edit's model conditioning or mutate its reference
+chain. It accepts the ordered Reference chain, optional
+`reference_edit_image`, instructions, and the same Qwen/CLIP used by Edit.
 
 ~~~text
-Krea2/Qwen3-VL CLIP ----------------+-----------------------> Edit
-                                    |
-Visual Reference chain ------------>+--> Prompt Creator --> Visual Reference passthrough --> Edit
-user_prompt ------------------------>+--> Prompt Creator --> created_prompt ----------------> Edit
-reference_edit_image --------------->+                    \--> thinking
-system_prompt ---------------------->+
+Reference chain ----+--> Prompt Creator -- created_prompt --> Edit
+                    |          |
+                    |          +-- references (unchanged) --> Edit
+                    +--------------------------------------> Edit
 ~~~
 
-The Creator uses the same multimodal CLIP generation path as ComfyUI Generate Text. It does not mutate the Visual Reference chain.
+`image_analysis_mode=full` analyzes the original images without a Vision
+spatial mask. `masked` uses the existing `mode="prompt"` masked Qwen path:
+original pixels, masked visual patch features, masked attention keys and
+merger/DeepStack masking with a conservative boundary halo. The user has
+verified that Mask Boost -10 hides the corresponding image content from
+Prompt Creator analysis. This path must remain untouched by fixes to Edit's
+separate Vision conditioning.
 
-Preset modes are enhance, create_from_image, and create_from_theme. Their canonical system prompts live in Python and are displayed by the frontend as read-only text. custom enables the same system_prompt field and sends that custom text to Qwen.
-
-thinking is passed into Qwen3-VL tokenization. When enabled, Prompt Creator supplies a Qwen3-VL chat template with the assistant turn prefilled by <think>, forcing generation to begin inside the reasoning block. Text before </think> goes to the thinking output; text after </think> goes to created_prompt. If the block never closes, execution fails instead of treating unfinished reasoning as a final prompt.
-
-create_from_image treats the internal reference edit image as a detailed visual blueprint rather than an identity source. Its preset asks Qwen to reconstruct relevant pose, body position, people/interactions, objects, scene layout, framing, viewpoint, composition, and lighting while preserving explicit user identity/body constraints.
-
-Visible downstream references are named Image N. The final-output sanitizer removes known meta-preamble leakage and normalizes accidental "Krea Image N" wording before created_prompt is emitted.
-
-reference_edit_image is visible to the Creator only unless the user separately wires that image into another existing path. The final prompt therefore verbalizes useful scene details instead of referring to the hidden image itself.
+Prompt Creator's preset family and `thinking` behavior are documented in
+[NODES.md](NODES.md); the actual model output uses explicit `ANALYSIS:` and
+`FINAL PROMPT:` sections when thinking is enabled. Full technical details:
+[VISION_MASKING.md](VISION_MASKING.md).
 
 ### Image Layout
 
@@ -126,29 +128,55 @@ The positive branch uses configured reference boosts. The grounded negative bran
 
 ### Reference-side attention masks
 
-`reference_boost_mask` is optional and selects source tokens to which the
-VAE/RoPE Boost applies. In the unified Reference, the `mask_attention`
-chain can override the reference Boost regionally, with the latest mask
-taking precedence. Areas outside the masks keep the Reference's Boost.
-There is no target-attention mask or attention-scope mode.
+The `mask_attention` chain from `Krea2 CcC Mask` provides per-region
+Boosts; in overlaps, **the last region wins**. The same mask metadata can
+drive two independent behaviors:
+
+- VAE/RoPE target-to-reference attention (appearance latent and its Boost).
+- A **numeric Qwen Vision visibility map** for Prompt Creator or Reference
+  → Edit. At -10, Qwen Vision visibility is 0%; at -5, 50%; at 0 or above,
+  100%. This mapping is distinct from the VAE/RoPE Boost mapping.
+
+The original source IMAGE stays unchanged. The Mask's `composite_image`
+output **is** an RGB-composited image: it is intended for visualization, not
+as a substitute for the Reference source when using attention-only blinding.
 
 ## Vision Reference
 
-Vision Reference has only two presets: **Visual** and **Semantic**. Both are
-encoded multimodally by the same Qwen processor, using the same image preparation
-and optionally supplied free-form `instruction`.
+There are only two Reference Vision modes. Both run Qwen multimodal encoding
+with the same image preparation and the same numeric Vision mask:
 
-- **Visual** retains the image's encoded visual rows.
-- **Semantic** removes those image rows from the final conditioning tensor,
-  retaining the encoded text rows.
+- **Visual** keeps Qwen's encoded image token rows, except those excluded by
+  the Edit-specific spatial mask.
+- **Semantic** removes **all** image rows from the Edit conditioning after
+  encoding, retaining the Qwen-encoded text rows. It does not invoke Qwen
+  text generation or create a synthetic description.
 
-Neither preset uses a hidden system directive, extracts descriptive text with
-`clip.generate`, or appends generated guidance to the positive prompt.
-Instructions are added as Image N guidance only if nonempty; an empty instruction
-adds nothing. Other than image-row retention the pipeline is identical.
-VAE/RoPE image conditioning remains a separate mechanism and is not removed
-by choosing Semantic. Previously saved Style, Context, Reference and internal
-mode identifiers require explicit workflow migration.
+The unified Reference supplies the original image and
+`vision_visibility_map`; its independent VAE/RoPE entry can still be enabled
+or disabled. Earlier Style, Context, Reference, and internal Vision preset
+values are not implicitly migrated.
+
+### Edit Qwen Vision masking (validated gray fix)
+
+The Edit encoder uses `spatial_vision_masks(..., mode="edit")`.
+It masks excluded patch **attention keys**, without replacing RGB pixels or
+zeroing patch/block/merger features. Qwen processes visual patches of 16 × 16
+pixels at the processed image resolution, with one final merged image token
+per **2 × 2** patch group. Mapping includes a conservative border halo.
+
+Previously, averaged visibility allowed a token containing hidden and visible
+patches to survive; zeroed visual features could also appear as neutral/gray
+content. In the validated implementation, **if any of four patches is fully
+hidden, that entire merged token is removed from final Edit conditioning**
+in both positive and negative branches. This strict rule can discard some
+visible edge content. The user confirmed that the unwanted gray output
+disappeared with this fix.
+
+**Do not modify Prompt Creator's separate, working `mode="prompt"` encoder
+behavior while fixing Edit.** See [VISION_MASKING.md](VISION_MASKING.md)
+for the comparison, implementation references, wiring, diagnostics and
+regression guidance.
 
 ## Target Geometry
 
