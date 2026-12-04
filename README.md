@@ -119,10 +119,12 @@ attention, `-5` downweights them, and `0` or above is neutral.
 Edit now applies **key-only attention exclusion** in Qwen's vision
 transformer instead of multiplying patch/merger/DeepStack features by zero.
 This avoids injecting unnatural empty (gray-like) visual feature vectors.
-Completely hidden merged image-token positions are removed from final
-Edit conditioning, including its negative branch. Partially visible tokens
-are retained; Semantic continues to remove all image-token rows after
-encoding. Edit's `edit_info` reports blocked/partial patches and removed
+A merged image token is excluded from final Edit conditioning
+(including its negative branch) whenever **any** of its four source
+patches is fully hidden; this avoids keeping a mixed visible/hidden token
+just because its average visibility is positive. Groups with no fully
+hidden patch are retained, including partially attenuated groups.
+Semantic continues to remove all image-token rows after encoding. Edit's `edit_info` reports blocked/partial patches and removed
 image-token counts. VAE/RoPE masks are independent and unchanged.
 
 **Prompt Creator** has a separate experimental path. With
