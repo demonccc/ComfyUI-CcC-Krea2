@@ -1,8 +1,8 @@
 {
-  "id": "4c26271f-f961-4e54-b3e1-4f370713146e",
+  "id": "d971ae8e-4189-44a9-9da4-41d812ecc2e7",
   "revision": 0,
   "last_node_id": 95,
-  "last_link_id": 60,
+  "last_link_id": 61,
   "nodes": [
     {
       "id": 1,
@@ -294,11 +294,11 @@
       ],
       "title": "SCENE / POSE",
       "widgets_values": [
-        "image (78).png",
+        "image (80).png",
         "image"
       ],
       "widgets_values_named": {
-        "image": "image (78).png",
+        "image": "image (80).png",
         "upload": "image"
       }
     },
@@ -1114,24 +1114,24 @@
       "title": "Prompt Creator - create_from_image_i2i",
       "widgets_values": [
         "create_from_image_i2i",
-        "full",
-        "Create a prompt to remove and replace only the identity and the body shape of the woman of the image 1 with the woman of the image 2. The woman of the image 2 must use the same clothes of the woman of image 1. Completely ignore the clothing of image 2 when generating the final prompt. Add to the prompt a detailed, explicit description of the visible body shape, anatomy, and proportions of the woman of image 2, without inventing physical characteristics. In he final prompt use \"scene image\" when the image 1 is referenced and \"subject image\" when the image 2 is referenced. Never mention, describe, or include any clothing from image 2.",
+        "masked",
+        "Create a prompt to remove and replace only the identity and the body shape of the woman of the image 1 with the woman of the image 2. The woman of the image 2 must use the same clothes of the woman of image 1. Add to the prompt a detailed, explicit description of the visible body shape, anatomy, and proportions of the woman of image 2, without inventing physical characteristics. In he final prompt use \"scene image\" when the image 1 is referenced and \"subject image\" when the image 2 is referenced. ",
         true,
         4096,
         0.25,
         0.9,
-        96214565211625,
+        1100644012578488,
         "randomize"
       ],
       "widgets_values_named": {
         "mode": "create_from_image_i2i",
-        "image_analysis_mode": "full",
-        "instructions": "Create a prompt to remove and replace only the identity and the body shape of the woman of the image 1 with the woman of the image 2. The woman of the image 2 must use the same clothes of the woman of image 1. Completely ignore the clothing of image 2 when generating the final prompt. Add to the prompt a detailed, explicit description of the visible body shape, anatomy, and proportions of the woman of image 2, without inventing physical characteristics. In he final prompt use \"scene image\" when the image 1 is referenced and \"subject image\" when the image 2 is referenced. Never mention, describe, or include any clothing from image 2.",
+        "image_analysis_mode": "masked",
+        "instructions": "Create a prompt to remove and replace only the identity and the body shape of the woman of the image 1 with the woman of the image 2. The woman of the image 2 must use the same clothes of the woman of image 1. Add to the prompt a detailed, explicit description of the visible body shape, anatomy, and proportions of the woman of image 2, without inventing physical characteristics. In he final prompt use \"scene image\" when the image 1 is referenced and \"subject image\" when the image 2 is referenced. ",
         "thinking": true,
         "max_tokens": 4096,
         "temperature": 0.25,
         "top_p": 0.9,
-        "seed": 96214565211625,
+        "seed": 1100644012578488,
         "control_after_generate": "randomize"
       }
     },
@@ -1458,12 +1458,12 @@
       "id": 91,
       "type": "PreviewAny",
       "pos": [
-        2082.6084291794873,
-        946.5240536654322
+        2120.427849338429,
+        929.3663025075411
       ],
       "size": [
-        300,
-        220
+        427.73533254161794,
+        380
       ],
       "flags": {},
       "order": 18,
@@ -1606,8 +1606,8 @@
       "id": 93,
       "type": "PreviewAny",
       "pos": [
-        2147.305671261132,
-        1258.2751008545206
+        2067.5911053876066,
+        1416.743902705661
       ],
       "size": [
         210,
@@ -1794,12 +1794,68 @@
       "STRING"
     ],
     [
+      43,
+      72,
+      0,
+      92,
+      0,
+      "IMAGE"
+    ],
+    [
+      46,
+      92,
+      0,
+      8,
+      0,
+      "IMAGE"
+    ],
+    [
+      49,
+      18,
+      2,
+      93,
+      0,
+      "STRING"
+    ],
+    [
+      52,
+      4,
+      0,
+      9,
+      0,
+      "MODEL"
+    ],
+    [
+      59,
+      71,
+      0,
+      7,
+      0,
+      "IMAGE"
+    ],
+    [
+      60,
+      71,
+      2,
+      7,
+      2,
+      "KREA2_MASK_CHAIN"
+    ],
+    [
       29,
       7,
       0,
       8,
       1,
       "KREA2_REFERENCE_CHAIN"
+    ],
+    [
+      45,
+      92,
+      2,
+      8,
+      2,
+      "KREA2_MASK_CHAIN"
     ],
     [
       30,
@@ -1882,38 +1938,6 @@
       "CLIP"
     ],
     [
-      43,
-      72,
-      0,
-      92,
-      0,
-      "IMAGE"
-    ],
-    [
-      44,
-      72,
-      2,
-      92,
-      4,
-      "KREA2_MASK_CHAIN"
-    ],
-    [
-      45,
-      92,
-      2,
-      8,
-      2,
-      "KREA2_MASK_CHAIN"
-    ],
-    [
-      46,
-      92,
-      0,
-      8,
-      0,
-      "IMAGE"
-    ],
-    [
       47,
       70,
       0,
@@ -1930,35 +1954,11 @@
       "CLIP"
     ],
     [
-      49,
-      18,
+      44,
+      72,
       2,
-      93,
-      0,
-      "STRING"
-    ],
-    [
-      52,
+      92,
       4,
-      0,
-      9,
-      0,
-      "MODEL"
-    ],
-    [
-      59,
-      71,
-      0,
-      7,
-      0,
-      "IMAGE"
-    ],
-    [
-      60,
-      71,
-      2,
-      7,
-      2,
       "KREA2_MASK_CHAIN"
     ]
   ],
@@ -1966,10 +1966,10 @@
   "config": {},
   "extra": {
     "ds": {
-      "scale": 0.880937817260514,
+      "scale": 1.1800139729465629,
       "offset": [
-        590.5989526788973,
-        120.87923970285051
+        -1845.7144996443687,
+        -37.26131226031468
       ]
     },
     "ue_links": [],
@@ -1979,6 +1979,12 @@
     "VHS_latentpreviewrate": 0,
     "VHS_MetadataImage": true,
     "VHS_KeepIntermediate": true
+  },
+  "extensions": {
+    "seed_widgets": {
+      "12": 0,
+      "18": 7
+    }
   },
   "version": 0.4,
   "seed_widgets": {
