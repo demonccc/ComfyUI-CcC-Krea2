@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Qwen Vision masking: Prompt Creator and Reference → Edit
+
+- Documented the separately validated spatial Vision masking paths in [VISION_MASKING.md](VISION_MASKING.md), with wiring, Boost-to-visibility mapping, masked Qwen patch behavior, and diagnostic outputs.
+- **Prompt Creator:** `full` analyzes original source images; `masked` retains the original pixels and applies the existing feature, attention-key, and merger/DeepStack mask hooks with a conservative patch-boundary halo. A user test confirmed that `-10` conceals the selected content from Prompt Creator analysis. This behavior is unchanged.
+- **Reference → Edit:** the `visual` mode excludes hidden Qwen attention keys without zeroing visual patch features. A final Qwen token represents a 2 × 2 group of 16px patches at the processed resolution; when **any** patch is fully hidden, the entire merged token is removed from Edit conditioning. `semantic` encodes the same masked input but removes every visual image row. The user confirmed the strict merged-token exclusion eliminated the previously observed gray output in `visual`.
+- Clarified that `mask_attention` is numeric metadata while `composite_image` is an actual RGB-composited preview, and that VAE/RoPE is a separate attention mechanism. These documentation-only changes do not modify runtime code.
+
+
 - Introduced chainable `Krea2 CcC Layout Cell` and `Krea2 CcC Layout Composer` nodes. Each cell defines row/column or full-row/full-column placement, contain/stretch/crop/fit, position and signed offsets; the composer calculates grid sizes from a Krea image preset and validates overlaps/gaps. Removed obsolete sheet-specific implementation, tests and sample workflow; added `workflows/20_layout_composer_2x2_1x1_1x1.json` (four columns: stacked cells in the first two, full-height images in the final two) and unit tests. No GPU tests executed.
 
 - Latent retains its existing LATENT, info and target-image outputs, VAE encoding, sizing and content-fit behavior. Only optional semantic conditioning uses the Reference Vision mode and parameter contract; added regression coverage to guard the original outputs.
