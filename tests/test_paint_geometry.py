@@ -1,9 +1,10 @@
-"""Krea2 CcC Paint Geometry pad/crop/restore contract."""
+"""Krea2 Paint dynamic pad/crop/outpaint geometry and restoration tests."""
 
 import pytest
 import torch
 
 from ccc_krea2.modular_nodes.paint_geometry_node import (
+    CcCKrea2PaintRestore,
     prepare_paint_geometry,
     restore_paint_geometry,
 )
@@ -17,114 +18,123 @@ def _image(height, width):
     return image
 
 
-def _prepare(
-    image,
-    mode="pad",
-    fill="edge",
-    hpos="center",
-    vpos="center",
-    mask=None,
-    expand_left=0,
-    expand_top=0,
-    expand_right=0,
-    expand_bottom=0,
-):
-    return prepare_paint_geometry(
-        image,
-        mask,
-        geometry_mode=mode,
-        padding_fill=fill,
-        horizontal_position=hpos,
-        vertical_position=vpos,
-        expand_left=expand_left,
-        expand_top=expand_top,
-        expand_right=expand_right,
-        expand_bottom=expand_bottom,
-    )
+def _prepare(image, mask=None, fill="edge", **outpaint):
+    return prepare_paint_geometry(image, mask, padding_fill=fill, **outpaint)
 
 
-def test_pad_selects_containing_krea_geometry_without_resizing_source():
-    image = _image(1500, 1000)
-    mask = torch.zeros((1, 1500, 1000), dtype=torch.float32)
-    context, prepared, prepared_mask = _prepare(image, mask=mask)
+@pytest.mark.parametrize("height,width,target", [
+    (1024, 1536, (1536, 1024)),
+    (1500, 1000, (1008, 1504)),
+    (1280, 720, (720, 1280)),
+    (400, 800, (800, 512)),
+    (512, 512, (512, 512)),
+])
+def test_automatic_padding_is_minimal_and_preserves_source(height, width, target):
+    image = _image(height, width)
+    context, prepared, mask = _prepare(image)
+    assert context["mode"] == "pad"
+    assert (context["target_width"], context["target_height"]) == target
+    x, y = context["transform"]["pad_left"], context["transform"]["pad_top"]
+    torch.testing.assert_close(prepared[:, y:y + height, x:x + width], image)
+    assert torch.all(mask == 0)
+    torch.testing.assert_close(restore_paint_geometry(prepared, context), image)
 
-    assert (context["target_width"], context["target_height"]) == (1024, 1536)
-    assert prepared.shape == (1, 1536, 1024, 3)
-    transform = context["transform"]
-    y = transform["pad_top"]
-    x = transform["pad_left"]
-    assert torch.allclose(prepared[:, y:y + 1500, x:x + 1000], image)
-    assert torch.all(prepared_mask[:, y:y + 1500, x:x + 1000] == 0)
-    assert torch.all(prepared_mask[:, :y] == 1) if y else True
 
-
-def test_explicit_outpaint_expansion_is_separate_from_temporary_krea_padding():
+def test_outpaint_disables_crop_and_preserves_requested_expansion():
     image = _image(1024, 1344)
-    context, _, prepared_mask = _prepare(
-        image,
-        mode="pad",
-        hpos="left",
-        expand_right=128,
-    )
-
-    expansion = context["working_expansion_mask"]
-    krea_padding = context["working_krea_padding_mask"]
-    user = context["working_user_mask"]
-
-    assert prepared_mask.shape == (1, 1024, 1536)
-    assert torch.all(user == 0)
-    assert torch.all(expansion[:, :, :1344] == 0)
-    assert torch.all(expansion[:, :, 1344:1472] == 1)
-    assert torch.all(expansion[:, :, 1472:] == 0)
-    assert torch.all(krea_padding[:, :, :1472] == 0)
-    assert torch.all(krea_padding[:, :, 1472:] == 1)
-    assert torch.equal(prepared_mask, torch.maximum(expansion, krea_padding))
+    context, _, generated = _prepare(image, outpaint_right=128)
+    assert context["mode"] == "pad"
+    assert (context["target_width"], context["target_height"]) == (1472, 1024)
+    assert torch.all(generated[:, :, :1344] == 0)
+    assert torch.all(generated[:, :, 1344:] == 1)
+    assert torch.all(context["working_krea_padding_mask"] == 0)
+    restored = restore_paint_geometry(context["working_image"], context)
+    assert restored.shape == (1, 1024, 1472, 3)
 
 
-def test_padding_fill_modes_are_available_and_edge_is_non_destructive():
-    image = _image(1500, 1000)
-    for fill in ("edge", "reflect", "neutral", "white"):
-        context, prepared, _ = _prepare(image, fill=fill)
-        assert prepared.shape[1:3] == (1536, 1024)
-        assert context["padding_fill"] == fill
+def test_outpaint_size_error_is_distinct_and_descriptive():
+    with pytest.raises(ValueError, match="Outpaint Size Error") as error:
+        _prepare(_image(1408, 1600), outpaint_left=256, outpaint_right=256)
+    message = str(error.value)
+    assert "Original image: 1600 x 1408 px" in message
+    assert "Required canvas: 2112 x 1408 px" in message
+    assert "outpaint canvas width (2112 px)" in message
 
 
-def test_crop_selects_inner_krea_geometry_and_position():
-    image = _image(1200, 1600)
-    context, prepared, _ = _prepare(image, mode="crop", hpos="right", vpos="bottom")
-    assert (context["target_width"], context["target_height"]) == (1536, 1152)
-    assert prepared.shape == (1, 1152, 1536, 3)
-    assert context["transform"]["crop_x"] == 64
-    assert context["transform"]["crop_y"] == 48
-
-
-def test_crop_guardrail_rejects_image_below_every_krea_target():
-    with pytest.raises(ValueError, match="Use padding"):
-        _prepare(_image(800, 800), mode="crop")
-
-
-def test_pad_guardrail_rejects_image_above_available_krea_size():
-    with pytest.raises(ValueError, match="Use crop"):
-        _prepare(_image(1000, 2050), mode="pad")
-
-
-def test_pad_restore_removes_only_temporary_krea_padding():
-    image = _image(1500, 1000)
-    context, prepared, _ = _prepare(image, mode="pad")
+def test_automatic_crop_uses_mask_near_source_edge():
+    image = _image(1000, 2080)
+    mask = torch.zeros((1, 1000, 2080))
+    mask[:, 100:200, 2020:2079] = 1
+    context, prepared, generated = _prepare(image, mask)
+    assert context["mode"] == "crop"
+    assert prepared.shape == (1, 992, 2048, 3)
+    assert context["transform"]["crop_x"] == 32
+    assert generated.sum() == mask.sum()
     restored = restore_paint_geometry(prepared, context)
+    torch.testing.assert_close(restored, image)
+
+
+def test_automatic_crop_restores_only_masked_region_without_resizing():
+    image = _image(1000, 2080)
+    mask = torch.zeros((1, 1000, 2080))
+    mask[:, 100:200, 2020:2079] = 1
+    context, prepared, _ = _prepare(image, mask)
+    context["restore_generated_mask"] = context["working_user_mask"]
+    edited = prepared.clone()
+    edited[:] = 1
+    restored = restore_paint_geometry(edited, context)
     assert restored.shape == image.shape
-    assert torch.allclose(restored, image)
+    assert torch.all(restored[0, 150, 2050] == 1)
+    torch.testing.assert_close(restored[0, 150, 100], image[0, 150, 100])
+    torch.testing.assert_close(restored[0, 999, 2079], image[0, 999, 2079])
 
 
-def test_crop_restore_composites_only_generated_mask_region():
-    image = _image(1200, 1600)
-    context, prepared, _ = _prepare(image, mode="crop")
-    generated = torch.ones_like(prepared)
-    mask = torch.zeros((1, prepared.shape[1], prepared.shape[2]), dtype=torch.float32)
-    mask[:, 100:200, 100:200] = 1.0
+@pytest.mark.parametrize("height,width,expected_axis", [
+    (1200, 2300, "width"),
+    (2300, 1200, "height"),
+    (2200, 2300, "width"),
+])
+def test_mask_bbox_larger_than_limit_returns_crop_error(height, width, expected_axis):
+    image = _image(height, width)
+    mask = torch.ones((1, height, width))
+    with pytest.raises(ValueError, match="Automatic Crop Error") as error:
+        _prepare(image, mask)
+    message = str(error.value)
+    assert f"mask bounding box {expected_axis}" in message
+    assert "Mask bounding box:" in message
+    assert "2048 x 2048 px" in message
 
-    restored = restore_paint_geometry(generated, context, mask)
-    x = context["transform"]["crop_x"]
-    y = context["transform"]["crop_y"]
-    assert torch.all(restored[:, y + 100:y + 200, x + 100:x + 200] == 1.0)
-    assert torch.allclose(restored[:, y:y + 50, x:x + 50], context["base_image"][:, y:y + 50, x:x + 50])
+
+def test_crop_errors_when_mask_cannot_fit_aligned_dimension():
+    image = _image(2080, 1000)
+    mask = torch.zeros((1, 2080, 1000))
+    mask[:, 0:50, :] = 1
+    with pytest.raises(ValueError, match="Available aligned crop: 992 x 2048"):
+        _prepare(image, mask)
+
+
+def test_crop_of_narrow_oversized_image_uses_minimum_padding():
+    image = _image(3000, 400)
+    mask = torch.zeros((1, 3000, 400))
+    mask[:, 1000:1400, 200:300] = 1
+    context, prepared, _ = _prepare(image, mask)
+    assert context["mode"] == "crop"
+    assert prepared.shape == (1, 2048, 512, 3)
+    assert context["transform"]["pad_left"] == 56
+    torch.testing.assert_close(restore_paint_geometry(prepared, context), image)
+
+
+def test_cropping_requires_nonempty_mask():
+    with pytest.raises(ValueError, match="non-empty mask"):
+        _prepare(_image(1000, 2080))
+
+
+def test_restore_ignores_stale_generated_mask_argument():
+    image = _image(800, 800)
+    context, prepared, _ = _prepare(image)
+    stale_mask = torch.ones((1, *prepared.shape[1:3]))
+    result = CcCKrea2PaintRestore().restore(
+        image=prepared, paint_geometry=context, generated_mask=stale_mask,
+    )[0]
+    torch.testing.assert_close(result, image)
+    assert "generated_mask" not in CcCKrea2PaintRestore.INPUT_TYPES().get("optional", {})

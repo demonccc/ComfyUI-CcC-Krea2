@@ -7,13 +7,13 @@ from typing import Any, Dict, Optional, Tuple
 import torch
 
 from ..constants import NODE_CATEGORY
-from ..krea_geometry import KREA_PRESET_GEOMETRIES
 
 
-GEOMETRY_MODES = ("pad", "crop")
+
 PADDING_FILLS = ("edge", "reflect", "neutral", "white")
-HORIZONTAL_POSITIONS = ("center", "left", "right")
-VERTICAL_POSITIONS = ("center", "top", "bottom")
+KREA_MIN_SIZE = 512
+KREA_MAX_SIZE = 2048
+KREA_ALIGNMENT = 16
 
 
 def _normalize_mask(mask: Optional[torch.Tensor], *, batch: int, height: int, width: int, device: torch.device) -> torch.Tensor:
@@ -113,181 +113,179 @@ def _pad_mask(
     return canvas
 
 
-def _select_krea_geometry(width: int, height: int, mode: str) -> Tuple[int, int]:
-    source_ratio = width / float(height)
-    candidates = []
-    for candidate_w, candidate_h in sorted(set(KREA_PRESET_GEOMETRIES.values())):
-        if mode == "pad" and candidate_w >= width and candidate_h >= height:
-            candidates.append((candidate_w, candidate_h))
-        elif mode == "crop" and candidate_w <= width and candidate_h <= height:
-            candidates.append((candidate_w, candidate_h))
-    if not candidates:
-        if mode == "crop":
-            raise ValueError("[Krea2 CcC Paint Geometry] crop is not possible: the working image is smaller than every compatible Krea target geometry. Use padding.")
-        if mode == "pad":
-            raise ValueError("[Krea2 CcC Paint Geometry] padding is not possible: the working image exceeds the available Krea target size on at least one axis. Use crop.")
-        raise ValueError(f"[Krea2 CcC Paint Geometry] Invalid geometry mode '{mode}'.")
+def _aligned_pad_dimension(value: int) -> int:
+    return max(KREA_MIN_SIZE, ((value + KREA_ALIGNMENT - 1) // KREA_ALIGNMENT) * KREA_ALIGNMENT)
 
-    def score(geometry: Tuple[int, int]) -> Tuple[float, float]:
-        candidate_w, candidate_h = geometry
-        ratio = candidate_w / float(candidate_h)
-        ratio_error = abs((ratio / source_ratio) - 1.0)
-        size_error = abs(candidate_w - width) / float(max(1, width)) + abs(candidate_h - height) / float(max(1, height))
-        return ratio_error, size_error
 
-    return min(candidates, key=score)
+def _mask_bbox(mask: torch.Tensor) -> Optional[Tuple[int, int, int, int]]:
+    """Union of every nonzero mask region across the batch, in source coordinates."""
+    active = (mask > 0.0).any(dim=0)
+    coords = active.nonzero(as_tuple=False)
+    if coords.numel() == 0:
+        return None
+    top, left = coords.min(dim=0).values.tolist()
+    bottom, right = coords.max(dim=0).values.tolist()
+    return int(left), int(top), int(right) + 1, int(bottom) + 1
+
+
+def _crop_origin(source: int, target: int, mask_start: int, mask_end: int) -> int:
+    """Center on the mask where possible, without excluding any masked pixel."""
+    desired = (mask_start + mask_end - target) // 2
+    lower = max(0, mask_end - target)
+    upper = min(source - target, mask_start)
+    if lower > upper:
+        raise ValueError("[Krea2 CcC Paint Prepare] Automatic Crop Error: mask bounding box cannot fit the selected crop.")
+    return max(lower, min(upper, desired))
+
+
+def _crop_geometry(image: torch.Tensor, mask: torch.Tensor):
+    _, height, width, _ = image.shape
+    bbox = _mask_bbox(mask)
+    if bbox is None:
+        raise ValueError(
+            "[Krea2 CcC Paint Prepare] Automatic Crop Error: a non-empty mask "
+            "is required to locate the crop for an image larger than 2048 px."
+        )
+    left, top, right, bottom = bbox
+    bbox_width, bbox_height = right - left, bottom - top
+    too_large = []
+    if bbox_width > KREA_MAX_SIZE:
+        too_large.append(f"mask bounding box width ({bbox_width} px)")
+    if bbox_height > KREA_MAX_SIZE:
+        too_large.append(f"mask bounding box height ({bbox_height} px)")
+    if too_large:
+        raise ValueError(
+            "[Krea2 CcC Paint Prepare] Automatic Crop Error. "
+            f"Mask bounding box: {bbox_width} x {bbox_height} px. "
+            f"Maximum supported dimensions: {KREA_MAX_SIZE} x {KREA_MAX_SIZE} px. "
+            + " and ".join(too_large)
+            + f" exceeds the maximum of {KREA_MAX_SIZE} px. "
+            "Automatic crop cannot contain the entire mask bounding box."
+        )
+
+    crop_w = min(KREA_MAX_SIZE, (width // KREA_ALIGNMENT) * KREA_ALIGNMENT) if width >= KREA_MIN_SIZE else width
+    crop_h = min(KREA_MAX_SIZE, (height // KREA_ALIGNMENT) * KREA_ALIGNMENT) if height >= KREA_MIN_SIZE else height
+    if bbox_width > crop_w or bbox_height > crop_h:
+        raise ValueError(
+            "[Krea2 CcC Paint Prepare] Automatic Crop Error. "
+            f"Mask bounding box: {bbox_width} x {bbox_height} px. "
+            f"Available aligned crop: {crop_w} x {crop_h} px. "
+            "The mask bounding box does not fit the available crop without losing pixels."
+        )
+    crop_x = _crop_origin(width, crop_w, left, right)
+    crop_y = _crop_origin(height, crop_h, top, bottom)
+    return crop_x, crop_y, crop_w, crop_h, (bbox_width, bbox_height)
 
 
 def prepare_paint_geometry(
     image: torch.Tensor,
     mask: Optional[torch.Tensor],
     *,
-    geometry_mode: str,
     padding_fill: str,
-    horizontal_position: str,
-    vertical_position: str,
-    expand_left: int,
-    expand_top: int,
-    expand_right: int,
-    expand_bottom: int,
+    outpaint_left: int = 0,
+    outpaint_top: int = 0,
+    outpaint_right: int = 0,
+    outpaint_bottom: int = 0,
 ) -> Tuple[Dict[str, Any], torch.Tensor, torch.Tensor]:
     if image.ndim != 4 or image.shape[-1] < 3:
-        raise ValueError("[Krea2 CcC Paint Geometry] IMAGE must be [B,H,W,C] with at least 3 channels.")
-    if min(expand_left, expand_top, expand_right, expand_bottom) < 0:
-        raise ValueError("[Krea2 CcC Paint Geometry] Canvas expansion cannot be negative.")
-    if geometry_mode not in GEOMETRY_MODES:
-        raise ValueError(f"[Krea2 CcC Paint Geometry] Invalid geometry_mode '{geometry_mode}'. Expected one of: {', '.join(GEOMETRY_MODES)}.")
+        raise ValueError("[Krea2 CcC Paint Prepare] IMAGE must be [B,H,W,C] with at least 3 channels.")
+    if min(outpaint_left, outpaint_top, outpaint_right, outpaint_bottom) < 0:
+        raise ValueError("[Krea2 CcC Paint Prepare] Outpaint dimensions cannot be negative.")
     if padding_fill not in PADDING_FILLS:
-        raise ValueError(f"[Krea2 CcC Paint Geometry] Invalid padding_fill '{padding_fill}'.")
-    if horizontal_position not in HORIZONTAL_POSITIONS:
-        raise ValueError(f"[Krea2 CcC Paint Geometry] Invalid horizontal_position '{horizontal_position}'.")
-    if vertical_position not in VERTICAL_POSITIONS:
-        raise ValueError(f"[Krea2 CcC Paint Geometry] Invalid vertical_position '{vertical_position}'.")
+        raise ValueError(f"[Krea2 CcC Paint Prepare] Invalid padding_fill '{padding_fill}'.")
 
     source = image[..., :3].float().clamp(0.0, 1.0)
     batch, source_h, source_w, _ = source.shape
     source_mask = _normalize_mask(mask, batch=batch, height=source_h, width=source_w, device=source.device)
-
-    # Explicit expansion belongs to the requested/final canvas, not to the temporary Krea normalization.
-    # Keep its mask separate from the user-provided mask so Paint Prepare can preserve
-    # the padding-fill color/lighting as semantic context while still generating the area.
     expansion = {
-        "left": int(expand_left),
-        "top": int(expand_top),
-        "right": int(expand_right),
-        "bottom": int(expand_bottom),
+        "left": int(outpaint_left), "top": int(outpaint_top),
+        "right": int(outpaint_right), "bottom": int(outpaint_bottom),
     }
-    base_image = _pad_image(
-        source,
-        source_mask,
-        left=expansion["left"],
-        top=expansion["top"],
-        right=expansion["right"],
-        bottom=expansion["bottom"],
-        fill=padding_fill,
-    )
-    base_user_mask = _pad_mask(
-        source_mask,
-        left=expansion["left"],
-        top=expansion["top"],
-        right=expansion["right"],
-        bottom=expansion["bottom"],
-        fill_value=0.0,
-    )
-    base_expansion_mask = _pad_mask(
-        torch.zeros_like(source_mask),
-        left=expansion["left"],
-        top=expansion["top"],
-        right=expansion["right"],
-        bottom=expansion["bottom"],
-        fill_value=1.0,
-    )
-    base_mask = torch.maximum(base_user_mask, base_expansion_mask)
-    base_h, base_w = base_image.shape[1:3]
+    has_outpaint = any(expansion.values())
+    base_w = source_w + expansion["left"] + expansion["right"]
+    base_h = source_h + expansion["top"] + expansion["bottom"]
 
-    target_w, target_h = _select_krea_geometry(base_w, base_h, geometry_mode)
+    # Requested outpainting has priority: it must never be silently cropped.
+    if has_outpaint and (base_w > KREA_MAX_SIZE or base_h > KREA_MAX_SIZE):
+        failures = []
+        if base_w > KREA_MAX_SIZE:
+            failures.append(f"outpaint canvas width ({base_w} px)")
+        if base_h > KREA_MAX_SIZE:
+            failures.append(f"outpaint canvas height ({base_h} px)")
+        raise ValueError(
+            "[Krea2 CcC Paint Prepare] Outpaint Size Error. "
+            f"Original image: {source_w} x {source_h} px. "
+            f"Requested outpaint: left={expansion['left']}, top={expansion['top']}, "
+            f"right={expansion['right']}, bottom={expansion['bottom']} px. "
+            f"Required canvas: {base_w} x {base_h} px. "
+            f"Maximum supported dimensions: {KREA_MAX_SIZE} x {KREA_MAX_SIZE} px. "
+            + " and ".join(failures) + f" exceeds the maximum of {KREA_MAX_SIZE} px. "
+            "Outpainting disables automatic crop; reduce the requested expansion."
+        )
 
-    if geometry_mode == "pad":
-        pad_left, pad_right = _axis_split(target_w - base_w, horizontal_position)
-        pad_top, pad_bottom = _axis_split(target_h - base_h, vertical_position)
-        working_image = _pad_image(
-            base_image,
-            base_mask,
-            left=pad_left,
-            top=pad_top,
-            right=pad_right,
-            bottom=pad_bottom,
+    mode = "crop" if not has_outpaint and max(source_w, source_h) > KREA_MAX_SIZE else "pad"
+    crop_transform = {}
+    bbox_size = None
+    if mode == "crop":
+        crop_x, crop_y, crop_w, crop_h, bbox_size = _crop_geometry(source, source_mask)
+        base_image = source[:, crop_y:crop_y + crop_h, crop_x:crop_x + crop_w, :]
+        base_user_mask = source_mask[:, crop_y:crop_y + crop_h, crop_x:crop_x + crop_w]
+        base_expansion_mask = torch.zeros_like(base_user_mask)
+        base_w, base_h = crop_w, crop_h
+        crop_transform = {"crop_x": crop_x, "crop_y": crop_y, "crop_width": crop_w, "crop_height": crop_h}
+    else:
+        base_image = _pad_image(
+            source, source_mask,
+            left=expansion["left"], top=expansion["top"],
+            right=expansion["right"], bottom=expansion["bottom"],
             fill=padding_fill,
         )
-        working_user_mask = _pad_mask(
-            base_user_mask,
-            left=pad_left,
-            top=pad_top,
-            right=pad_right,
-            bottom=pad_bottom,
-            fill_value=0.0,
+        base_user_mask = _pad_mask(
+            source_mask, left=expansion["left"], top=expansion["top"],
+            right=expansion["right"], bottom=expansion["bottom"], fill_value=0.0,
         )
-        working_expansion_mask = _pad_mask(
-            base_expansion_mask,
-            left=pad_left,
-            top=pad_top,
-            right=pad_right,
-            bottom=pad_bottom,
-            fill_value=0.0,
+        base_expansion_mask = _pad_mask(
+            torch.zeros_like(source_mask),
+            left=expansion["left"], top=expansion["top"],
+            right=expansion["right"], bottom=expansion["bottom"], fill_value=1.0,
         )
-        working_krea_padding_mask = _pad_mask(
-            torch.zeros_like(base_mask),
-            left=pad_left,
-            top=pad_top,
-            right=pad_right,
-            bottom=pad_bottom,
-            fill_value=1.0,
+    base_mask = torch.maximum(base_user_mask, base_expansion_mask)
+    target_w, target_h = _aligned_pad_dimension(base_w), _aligned_pad_dimension(base_h)
+    if target_w > KREA_MAX_SIZE or target_h > KREA_MAX_SIZE:
+        raise ValueError(
+            "[Krea2 CcC Paint Prepare] Outpaint Size Error. "
+            f"Required canvas: {base_w} x {base_h} px. "
+            f"Aligned canvas: {target_w} x {target_h} px. "
+            f"Maximum supported dimensions: {KREA_MAX_SIZE} x {KREA_MAX_SIZE} px."
         )
-        working_mask = torch.maximum(
-            torch.maximum(working_user_mask, working_expansion_mask),
-            working_krea_padding_mask,
-        )
-        transform = {
-            "pad_left": int(pad_left),
-            "pad_top": int(pad_top),
-            "pad_right": int(pad_right),
-            "pad_bottom": int(pad_bottom),
-        }
-    else:
-        crop_left, _ = _axis_split(base_w - target_w, horizontal_position)
-        crop_top, _ = _axis_split(base_h - target_h, vertical_position)
-        y_slice = slice(crop_top, crop_top + target_h)
-        x_slice = slice(crop_left, crop_left + target_w)
-        working_image = base_image[:, y_slice, x_slice, :]
-        working_user_mask = base_user_mask[:, y_slice, x_slice]
-        working_expansion_mask = base_expansion_mask[:, y_slice, x_slice]
-        working_krea_padding_mask = torch.zeros_like(working_user_mask)
-        working_mask = torch.maximum(working_user_mask, working_expansion_mask)
-        transform = {
-            "crop_x": int(crop_left),
-            "crop_y": int(crop_top),
-            "crop_width": int(target_w),
-            "crop_height": int(target_h),
-        }
 
+    pad_left, pad_right = _axis_split(target_w - base_w, "center")
+    pad_top, pad_bottom = _axis_split(target_h - base_h, "center")
+    padding = {"left": pad_left, "top": pad_top, "right": pad_right, "bottom": pad_bottom}
+    working_image = _pad_image(base_image, base_mask, fill=padding_fill, **padding)
+    working_user_mask = _pad_mask(base_user_mask, fill_value=0.0, **padding)
+    working_expansion_mask = _pad_mask(base_expansion_mask, fill_value=0.0, **padding)
+    working_krea_padding_mask = _pad_mask(
+        torch.zeros_like(base_mask), fill_value=1.0, **padding,
+    )
+    working_mask = torch.maximum(working_user_mask, working_expansion_mask)
+    transform = {
+        "pad_left": pad_left, "pad_top": pad_top,
+        "pad_right": pad_right, "pad_bottom": pad_bottom,
+        **crop_transform,
+    }
     context: Dict[str, Any] = {
-        "mode": geometry_mode,
+        "mode": mode,
         "padding_fill": padding_fill,
-        "horizontal_position": horizontal_position,
-        "vertical_position": vertical_position,
-        "source_width": int(source_w),
-        "source_height": int(source_h),
-        "base_width": int(base_w),
-        "base_height": int(base_h),
-        "target_width": int(target_w),
-        "target_height": int(target_h),
-        "source_offset_x": int(expand_left),
-        "source_offset_y": int(expand_top),
-        "expand_left": int(expand_left),
-        "expand_top": int(expand_top),
-        "expand_right": int(expand_right),
-        "expand_bottom": int(expand_bottom),
+        "source_width": source_w, "source_height": source_h,
+        "base_width": base_w, "base_height": base_h,
+        "target_width": target_w, "target_height": target_h,
+        "source_offset_x": expansion["left"], "source_offset_y": expansion["top"],
+        "outpaint_left": expansion["left"], "outpaint_top": expansion["top"],
+        "outpaint_right": expansion["right"], "outpaint_bottom": expansion["bottom"],
         "transform": transform,
+        "mask_bbox_size": bbox_size,
+        "source_image": source,
         "base_image": base_image,
         "base_mask": base_mask,
         "base_user_mask": base_user_mask,
@@ -301,69 +299,62 @@ def prepare_paint_geometry(
     return context, working_image, working_mask
 
 
-def restore_paint_geometry(image: torch.Tensor, paint_geometry: Dict[str, Any], generated_mask: Optional[torch.Tensor] = None) -> torch.Tensor:
+def restore_paint_geometry(image: torch.Tensor, paint_geometry: Dict[str, Any]) -> torch.Tensor:
     if not isinstance(paint_geometry, dict):
         raise ValueError("[Krea2 CcC Paint Restore] paint_geometry is invalid.")
     if image.ndim != 4 or image.shape[-1] < 3:
         raise ValueError("[Krea2 CcC Paint Restore] image must be [B,H,W,C].")
 
     mode = paint_geometry.get("mode")
-    transform = dict(paint_geometry.get("transform") or {})
-    base_image = paint_geometry.get("base_image")
-    if not torch.is_tensor(base_image):
-        raise ValueError("[Krea2 CcC Paint Restore] geometry context is missing base_image.")
+    if mode not in ("pad", "crop"):
+        raise ValueError(f"[Krea2 CcC Paint Restore] Unsupported geometry mode '{mode}'.")
+    transform = paint_geometry["transform"]
+    left, top = int(transform["pad_left"]), int(transform["pad_top"])
+    base_w, base_h = int(paint_geometry["base_width"]), int(paint_geometry["base_height"])
+    if image.shape[1] < top + base_h or image.shape[2] < left + base_w:
+        raise ValueError("[Krea2 CcC Paint Restore] Generated image is smaller than the expected canvas.")
+    generated = image[:, top:top + base_h, left:left + base_w, :3].clamp(0.0, 1.0)
+    base_image = paint_geometry["base_image"].to(device=image.device, dtype=image.dtype)
 
+    # The effective mask includes grow/feather and is stored by Paint Prepare.
+    # Keep original pixels unchanged even if the VAE alters otherwise-known areas.
+    mask = paint_geometry.get("restore_generated_mask")
+    if mask is None:
+        mask = paint_geometry["base_mask"]
+    else:
+        mask = mask[:, top:top + base_h, left:left + base_w]
+    mask = mask.to(device=image.device, dtype=image.dtype).clamp(0.0, 1.0).unsqueeze(-1)
+    composited = (generated * mask + base_image * (1.0 - mask)).clamp(0.0, 1.0)
     if mode == "pad":
-        left = int(transform.get("pad_left", 0))
-        top = int(transform.get("pad_top", 0))
-        base_w = int(paint_geometry["base_width"])
-        base_h = int(paint_geometry["base_height"])
-        return image[:, top:top + base_h, left:left + base_w, :].clamp(0.0, 1.0)
+        return composited
 
-    if mode == "crop":
-        x = int(transform["crop_x"])
-        y = int(transform["crop_y"])
-        width = int(transform["crop_width"])
-        height = int(transform["crop_height"])
-        restored = base_image.to(device=image.device, dtype=image.dtype).clone()
-        generated = image[:, :height, :width, :3].clamp(0.0, 1.0)
-        if generated_mask is None:
-            alpha = torch.ones((generated.shape[0], height, width, 1), device=generated.device, dtype=generated.dtype)
-        else:
-            alpha = generated_mask
-            if alpha.ndim == 2:
-                alpha = alpha.unsqueeze(0)
-            if alpha.ndim != 3:
-                raise ValueError("[Krea2 CcC Paint Restore] generated_mask must be [B,H,W].")
-            if alpha.shape[1:] != (height, width):
-                import torch.nn.functional as F
-                alpha = F.interpolate(alpha.unsqueeze(1).float(), size=(height, width), mode="bilinear", align_corners=False).squeeze(1)
-            alpha = alpha.to(device=generated.device, dtype=generated.dtype).clamp(0.0, 1.0).unsqueeze(-1)
-        original_region = restored[:, y:y + height, x:x + width, :3]
-        restored[:, y:y + height, x:x + width, :3] = original_region * (1.0 - alpha) + generated * alpha
-        return restored.clamp(0.0, 1.0)
+    x, y = int(transform["crop_x"]), int(transform["crop_y"])
+    source = paint_geometry["source_image"].to(device=image.device, dtype=image.dtype).clone()
+    source[:, y:y + base_h, x:x + base_w, :3] = composited
+    return source
 
-    raise ValueError(f"[Krea2 CcC Paint Restore] Unknown geometry mode '{mode}'.")
+
 
 
 class CcCKrea2PaintRestore:
-    """Restore a Paint result from temporary Krea pad/crop geometry."""
+    """Restore Paint by removing temporary padding and composing masked crop edits."""
 
     CATEGORY = NODE_CATEGORY
     RETURN_TYPES = ("IMAGE",)
     RETURN_NAMES = ("image",)
     FUNCTION = "restore"
     DESCRIPTION = (
-        "Restores Paint output to the requested native canvas. Pad mode removes only temporary "
-        "Krea padding. Crop mode composites the generated crop back into the preserved native canvas."
+        "Removes temporary Krea padding or restores the cropped image at original resolution."
     )
 
     @classmethod
     def INPUT_TYPES(cls):
         return {
             "required": {"image": ("IMAGE",), "paint_geometry": ("KREA2_PAINT_GEOMETRY",)},
-            "optional": {"generated_mask": ("MASK",)},
         }
 
     def restore(self, image, paint_geometry, generated_mask=None):
-        return (restore_paint_geometry(image, paint_geometry, generated_mask),)
+        # Some saved workflows still send this deleted input. The authoritative
+        # compositing mask is now carried by paint_geometry from Paint Prepare.
+        del generated_mask
+        return (restore_paint_geometry(image, paint_geometry),)
