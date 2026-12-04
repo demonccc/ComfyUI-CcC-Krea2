@@ -1,6 +1,8 @@
 {
-  "last_node_id": 91,
-  "last_link_id": 42,
+  "id": "4c26271f-f961-4e54-b3e1-4f370713146e",
+  "revision": 0,
+  "last_node_id": 95,
+  "last_link_id": 60,
   "nodes": [
     {
       "id": 1,
@@ -16,6 +18,25 @@
       "flags": {},
       "order": 0,
       "mode": 0,
+      "properties": {
+        "cnr_id": "comfy-core",
+        "ver": "0.47.0",
+        "Node name for S&R": "UNETLoader",
+        "models": [
+          {
+            "name": "moodyKrea2Mix_v3-Global-FP8.safetensors",
+            "url": "https://huggingface.co/Crowlley/Krea2Neutrino/resolve/main/moodyKrea2Mix_v3-Global-FP8.safetensors",
+            "directory": "diffusion_models",
+            "hash": "6844374f31e7de278c3408b6333b8fbb7bf5cdd1321646d5480bf1aeda683e1a",
+            "hash_type": "SHA256"
+          }
+        ],
+        "ue_properties": {
+          "widget_ue_connectable": {},
+          "version": "8.0.2",
+          "input_ue_unconnectable": {}
+        }
+      },
       "inputs": [],
       "outputs": [
         {
@@ -26,22 +47,14 @@
           ]
         }
       ],
-      "properties": {
-        "Node name for S&R": "UNETLoader",
-        "models": [
-          {
-            "name": "moodyKrea2Mix_v3-Global-FP8.safetensors",
-            "url": "https://huggingface.co/Crowlley/Krea2Neutrino/resolve/main/moodyKrea2Mix_v3-Global-FP8.safetensors",
-            "directory": "diffusion_models",
-            "hash": "6844374f31e7de278c3408b6333b8fbb7bf5cdd1321646d5480bf1aeda683e1a",
-            "hash_type": "SHA256"
-          }
-        ]
-      },
       "widgets_values": [
-        "moodyKrea2Mix_v3-Global-FP8.safetensors",
+        "Neutrino_v3_base_bf16.safetensors",
         "default"
-      ]
+      ],
+      "widgets_values_named": {
+        "unet_name": "Neutrino_v3_base_bf16.safetensors",
+        "weight_dtype": "default"
+      }
     },
     {
       "id": 2,
@@ -52,11 +65,28 @@
       ],
       "size": [
         300,
-        100
+        106
       ],
       "flags": {},
       "order": 1,
       "mode": 0,
+      "properties": {
+        "cnr_id": "comfy-core",
+        "ver": "0.47.0",
+        "Node name for S&R": "CLIPLoader",
+        "models": [
+          {
+            "name": "qwen3VL4BAbliteratedComfyui_FP8.safetensors",
+            "url": "https://huggingface.co/brewbadgertim/Huihui-Qwen3-VL-4B-Instruct-abliterated-Quants/resolve/main/qwen3VL4BAbliteratedComfyui_FP8.safetensors",
+            "directory": "text_encoders"
+          }
+        ],
+        "ue_properties": {
+          "widget_ue_connectable": {},
+          "version": "8.0.2",
+          "input_ue_unconnectable": {}
+        }
+      },
       "inputs": [],
       "outputs": [
         {
@@ -68,21 +98,16 @@
           ]
         }
       ],
-      "properties": {
-        "Node name for S&R": "CLIPLoader",
-        "models": [
-          {
-            "name": "qwen3VL4BAbliteratedComfyui_FP8.safetensors",
-            "url": "https://huggingface.co/brewbadgertim/Huihui-Qwen3-VL-4B-Instruct-abliterated-Quants/resolve/main/qwen3VL4BAbliteratedComfyui_FP8.safetensors",
-            "directory": "text_encoders"
-          }
-        ]
-      },
       "widgets_values": [
         "qwen3VL4BAbliteratedComfyui_FP8.safetensors",
         "krea2",
         "default"
-      ]
+      ],
+      "widgets_values_named": {
+        "clip_name": "qwen3VL4BAbliteratedComfyui_FP8.safetensors",
+        "type": "krea2",
+        "device": "default"
+      }
     },
     {
       "id": 3,
@@ -98,6 +123,25 @@
       "flags": {},
       "order": 2,
       "mode": 0,
+      "properties": {
+        "cnr_id": "comfy-core",
+        "ver": "0.47.0",
+        "Node name for S&R": "VAELoader",
+        "models": [
+          {
+            "name": "qwen_image_vae.safetensors",
+            "url": "https://huggingface.co/Comfy-Org/Krea-2/resolve/main/vae/qwen_image_vae.safetensors",
+            "directory": "vae",
+            "hash": "a70580f0213e67967ee9c95f05bb400e8fb08307e017a924bf3441223e023d1f",
+            "hash_type": "SHA256"
+          }
+        ],
+        "ue_properties": {
+          "widget_ue_connectable": {},
+          "version": "8.0.2",
+          "input_ue_unconnectable": {}
+        }
+      },
       "inputs": [],
       "outputs": [
         {
@@ -110,21 +154,12 @@
           ]
         }
       ],
-      "properties": {
-        "Node name for S&R": "VAELoader",
-        "models": [
-          {
-            "name": "qwen_image_vae.safetensors",
-            "url": "https://huggingface.co/Comfy-Org/Krea-2/resolve/main/vae/qwen_image_vae.safetensors",
-            "directory": "vae",
-            "hash": "a70580f0213e67967ee9c95f05bb400e8fb08307e017a924bf3441223e023d1f",
-            "hash_type": "SHA256"
-          }
-        ]
-      },
       "widgets_values": [
         "qwen_image_vae.safetensors"
-      ]
+      ],
+      "widgets_values_named": {
+        "vae_name": "qwen_image_vae.safetensors"
+      }
     },
     {
       "id": 4,
@@ -135,28 +170,14 @@
       ],
       "size": [
         300,
-        250
+        394
       ],
       "flags": {},
-      "order": 3,
+      "order": 7,
       "mode": 0,
-      "inputs": [
-        {
-          "name": "model",
-          "type": "MODEL",
-          "link": 1
-        }
-      ],
-      "outputs": [
-        {
-          "name": "model",
-          "type": "MODEL",
-          "links": [
-            9
-          ]
-        }
-      ],
       "properties": {
+        "aux_id": "demonccc/ComfyUI-CcC-Krea2",
+        "ver": "9c9cd55421b3478e365771b9359775cd3120883c",
         "Node name for S&R": "CcCKrea2LoRAStack",
         "models": [
           {
@@ -173,8 +194,29 @@
             "hash": "0b3d043714c912c55c525ac68a53f50dbfaa6a024d735c28dfed12cd214a0d79",
             "hash_type": "SHA256"
           }
-        ]
+        ],
+        "ue_properties": {
+          "widget_ue_connectable": {},
+          "version": "8.0.2",
+          "input_ue_unconnectable": {}
+        }
       },
+      "inputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "link": 1
+        }
+      ],
+      "outputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "links": [
+            52
+          ]
+        }
+      ],
       "widgets_values": [
         true,
         "Krea2/krea2_identity_edit_v2.safetensors",
@@ -191,22 +233,49 @@
         false,
         "None",
         1
-      ]
+      ],
+      "widgets_values_named": {
+        "lora_1_enabled": true,
+        "lora_1_name": "Krea2/krea2_identity_edit_v2.safetensors",
+        "lora_1_strength": 1,
+        "lora_2_enabled": false,
+        "lora_2_name": "Krea2/krea2_bodyswap_v1.safetensors",
+        "lora_2_strength": 0.35,
+        "lora_3_enabled": false,
+        "lora_3_name": "None",
+        "lora_3_strength": 1,
+        "lora_4_enabled": false,
+        "lora_4_name": "None",
+        "lora_4_strength": 1,
+        "lora_5_enabled": false,
+        "lora_5_name": "None",
+        "lora_5_strength": 1
+      }
     },
     {
       "id": 5,
       "type": "LoadImage",
       "pos": [
-        0,
-        500
+        2892.8007084840638,
+        169.16298692551183
       ],
       "size": [
         300,
-        200
+        314
       ],
       "flags": {},
-      "order": 4,
+      "order": 3,
       "mode": 0,
+      "properties": {
+        "cnr_id": "comfy-core",
+        "ver": "0.47.0",
+        "Node name for S&R": "LoadImage",
+        "ue_properties": {
+          "widget_ue_connectable": {},
+          "version": "8.0.2",
+          "input_ue_unconnectable": {}
+        }
+      },
       "inputs": [],
       "outputs": [
         {
@@ -223,28 +292,40 @@
           "links": []
         }
       ],
-      "properties": {
-        "Node name for S&R": "LoadImage"
-      },
+      "title": "SCENE / POSE",
       "widgets_values": [
-        "scene.jpg"
+        "image (78).png",
+        "image"
       ],
-      "title": "SCENE / POSE"
+      "widgets_values_named": {
+        "image": "image (78).png",
+        "upload": "image"
+      }
     },
     {
       "id": 6,
       "type": "LoadImage",
       "pos": [
-        0,
-        760
+        -19.816218027124478,
+        928.8403504226729
       ],
       "size": [
         300,
-        200
+        314.0000000000001
       ],
       "flags": {},
-      "order": 5,
+      "order": 4,
       "mode": 0,
+      "properties": {
+        "cnr_id": "comfy-core",
+        "ver": "0.47.0",
+        "Node name for S&R": "LoadImage",
+        "ue_properties": {
+          "widget_ue_connectable": {},
+          "version": "8.0.2",
+          "input_ue_unconnectable": {}
+        }
+      },
       "inputs": [],
       "outputs": [
         {
@@ -260,38 +341,57 @@
           "links": []
         }
       ],
-      "properties": {
-        "Node name for S&R": "LoadImage"
-      },
+      "title": "SUBJECT / IDENTITY",
       "widgets_values": [
-        "subject.jpg"
+        "AV_RAW_Clear_00006_.png",
+        "image"
       ],
-      "title": "SUBJECT / IDENTITY"
+      "widgets_values_named": {
+        "image": "AV_RAW_Clear_00006_.png",
+        "upload": "image"
+      }
     },
     {
       "id": 7,
       "type": "CcCKrea2Reference",
       "pos": [
-        380,
-        500
+        407.32962324925927,
+        475.1549107877225
       ],
       "size": [
         470,
         600
       ],
       "flags": {},
-      "order": 6,
+      "order": 11,
       "mode": 0,
+      "properties": {
+        "aux_id": "demonccc/ComfyUI-CcC-Krea2",
+        "ver": "9c9cd55421b3478e365771b9359775cd3120883c",
+        "Node name for S&R": "CcCKrea2Reference",
+        "ue_properties": {
+          "widget_ue_connectable": {},
+          "version": "8.0.2",
+          "input_ue_unconnectable": {}
+        }
+      },
       "inputs": [
         {
           "name": "image",
           "type": "IMAGE",
-          "link": 34
+          "link": 59
+        },
+        {
+          "name": "previous_references",
+          "shape": 7,
+          "type": "KREA2_REFERENCE_CHAIN",
+          "link": null
         },
         {
           "name": "mask_attention",
+          "shape": 7,
           "type": "KREA2_MASK_CHAIN",
-          "link": 35
+          "link": 60
         }
       ],
       "outputs": [
@@ -308,57 +408,83 @@
           "links": []
         }
       ],
-      "properties": {
-        "Node name for S&R": "CcCKrea2Reference"
-      },
+      "title": "Scene Reference",
       "widgets_values": [
         true,
-        -1,
+        0,
         "contain",
-        "outside",
-        "left",
+        "inside",
+        "center",
         "center",
         "spatial",
         "stacked",
         "latent",
-        "This is the scene blueprint.",
+        "This is the scene image.",
         true,
         1,
-        true,
+        false,
         768,
         "visual"
       ],
-      "title": "Scene Reference"
+      "widgets_values_named": {
+        "vae_rope_enable": true,
+        "vae_rope_boost": 0,
+        "vae_rope_reference_fit": "contain",
+        "vae_rope_placement_grid": "inside",
+        "vae_rope_grid_horizontal_position": "center",
+        "vae_rope_grid_vertical_position": "center",
+        "vae_rope_rope_mode": "spatial",
+        "vae_rope_reference_stack": "stacked",
+        "vae_rope_rope_geometry": "latent",
+        "vae_rope_prompt_annotation": "This is the scene image.",
+        "vision_enable": true,
+        "vision_weight": 1,
+        "vision_resize": false,
+        "vision_max_edge": 768,
+        "vision_mode": "visual"
+      }
     },
     {
       "id": 8,
       "type": "CcCKrea2Reference",
       "pos": [
-        900,
-        820
+        979.551554403116,
+        814.3176996136795
       ],
       "size": [
         470,
         600
       ],
       "flags": {},
-      "order": 7,
+      "order": 13,
       "mode": 0,
+      "properties": {
+        "aux_id": "demonccc/ComfyUI-CcC-Krea2",
+        "ver": "9c9cd55421b3478e365771b9359775cd3120883c",
+        "Node name for S&R": "CcCKrea2Reference",
+        "ue_properties": {
+          "widget_ue_connectable": {},
+          "version": "8.0.2",
+          "input_ue_unconnectable": {}
+        }
+      },
       "inputs": [
         {
           "name": "image",
           "type": "IMAGE",
-          "link": 39
+          "link": 46
         },
         {
           "name": "previous_references",
+          "shape": 7,
           "type": "KREA2_REFERENCE_CHAIN",
           "link": 29
         },
         {
           "name": "mask_attention",
+          "shape": 7,
           "type": "KREA2_MASK_CHAIN",
-          "link": 40
+          "link": 45
         }
       ],
       "outputs": [
@@ -375,9 +501,7 @@
           "links": []
         }
       ],
-      "properties": {
-        "Node name for S&R": "CcCKrea2Reference"
-      },
+      "title": "Subject Reference",
       "widgets_values": [
         true,
         1,
@@ -388,21 +512,37 @@
         "spatial",
         "stacked",
         "latent",
-        "This is the identity subject.",
+        "This is the subject image.",
         true,
         1,
-        true,
+        false,
         768,
         "visual"
       ],
-      "title": "Subject Reference"
+      "widgets_values_named": {
+        "vae_rope_enable": true,
+        "vae_rope_boost": 1,
+        "vae_rope_reference_fit": "contain",
+        "vae_rope_placement_grid": "inside",
+        "vae_rope_grid_horizontal_position": "center",
+        "vae_rope_grid_vertical_position": "center",
+        "vae_rope_rope_mode": "spatial",
+        "vae_rope_reference_stack": "stacked",
+        "vae_rope_rope_geometry": "latent",
+        "vae_rope_prompt_annotation": "This is the subject image.",
+        "vision_enable": true,
+        "vision_weight": 1,
+        "vision_resize": false,
+        "vision_max_edge": 768,
+        "vision_mode": "visual"
+      }
     },
     {
       "id": 17,
       "type": "CcCKrea2Latent",
       "pos": [
-        850,
-        980
+        831.8350453706581,
+        1536.0737568404509
       ],
       "size": [
         540,
@@ -411,6 +551,16 @@
       "flags": {},
       "order": 8,
       "mode": 0,
+      "properties": {
+        "aux_id": "demonccc/ComfyUI-CcC-Krea2",
+        "ver": "9c9cd55421b3478e365771b9359775cd3120883c",
+        "Node name for S&R": "CcCKrea2Latent",
+        "ue_properties": {
+          "widget_ue_connectable": {},
+          "version": "8.0.2",
+          "input_ue_unconnectable": {}
+        }
+      },
       "inputs": [
         {
           "name": "vae",
@@ -419,8 +569,15 @@
         },
         {
           "name": "dimensions_image",
+          "shape": 7,
           "type": "IMAGE",
           "link": 30
+        },
+        {
+          "name": "content_image",
+          "shape": 7,
+          "type": "IMAGE",
+          "link": null
         }
       ],
       "outputs": [
@@ -435,11 +592,14 @@
           "name": "latent_info",
           "type": "STRING",
           "links": []
+        },
+        {
+          "name": "target_image",
+          "type": "IMAGE",
+          "links": null
         }
       ],
-      "properties": {
-        "Node name for S&R": "CcCKrea2Latent"
-      },
+      "title": "Target Latent - Fixed 1024x1024",
       "widgets_values": [
         "from_image",
         1024,
@@ -453,30 +613,55 @@
         768,
         "",
         "visual",
-        "",
         1
       ],
-      "title": "Target Latent - Fixed 1024x1024"
+      "widgets_values_named": {
+        "dimensions": "from_image",
+        "width": 1024,
+        "height": 1024,
+        "preset_size": "1024 x 1024 | 1:1 | ~1.05 MP",
+        "geometry_policy": "preserve_aspect_krea_bounds",
+        "content": "empty",
+        "content_fit": "crop",
+        "latent_vision_enable": false,
+        "latent_vision_resize": true,
+        "latent_vision_max_edge": 768,
+        "latent_vision_annotation": "",
+        "latent_vision_mode": "visual",
+        "batch_size": 1
+      }
     },
     {
       "id": 9,
       "type": "CcCKrea2Edit",
       "pos": [
-        2250,
-        0
+        1061.16756311526,
+        -41.283949854231615
       ],
       "size": [
         600,
         320
       ],
       "flags": {},
-      "order": 9,
+      "order": 16,
       "mode": 0,
+      "properties": {
+        "aux_id": "demonccc/ComfyUI-CcC-Krea2",
+        "ver": "9c9cd55421b3478e365771b9359775cd3120883c",
+        "Node name for S&R": "CcCKrea2Edit",
+        "ue_properties": {
+          "widget_ue_connectable": {
+            "positive_prompt": true
+          },
+          "version": "8.0.2",
+          "input_ue_unconnectable": {}
+        }
+      },
       "inputs": [
         {
           "name": "model",
           "type": "MODEL",
-          "link": 9
+          "link": 52
         },
         {
           "name": "clip",
@@ -496,15 +681,22 @@
         {
           "name": "positive_prompt",
           "type": "STRING",
-          "link": 27,
           "widget": {
             "name": "positive_prompt"
-          }
+          },
+          "link": 27
         },
         {
           "name": "references",
+          "shape": 7,
           "type": "KREA2_REFERENCE_CHAIN",
           "link": 28
+        },
+        {
+          "name": "prompt_augmentation",
+          "shape": 7,
+          "type": "CCC_KREA2_PROMPT_AUGMENTATION",
+          "link": null
         }
       ],
       "outputs": [
@@ -540,16 +732,23 @@
           "name": "edit_info",
           "type": "STRING",
           "links": []
+        },
+        {
+          "name": "rope_preview",
+          "type": "IMAGE",
+          "links": null
         }
       ],
-      "properties": {
-        "Node name for S&R": "CcCKrea2Edit"
-      },
       "widgets_values": [
         "",
         true,
         false
-      ]
+      ],
+      "widgets_values_named": {
+        "positive_prompt": "",
+        "apply_krea2_edit_patch": true,
+        "isolate_references": false
+      }
     },
     {
       "id": 10,
@@ -563,8 +762,18 @@
         100
       ],
       "flags": {},
-      "order": 10,
+      "order": 19,
       "mode": 0,
+      "properties": {
+        "cnr_id": "comfy-core",
+        "ver": "0.47.0",
+        "Node name for S&R": "ModelSamplingAuraFlow",
+        "ue_properties": {
+          "widget_ue_connectable": {},
+          "version": "8.0.2",
+          "input_ue_unconnectable": {}
+        }
+      },
       "inputs": [
         {
           "name": "model",
@@ -581,12 +790,14 @@
           ]
         }
       ],
-      "properties": {
-        "Node name for S&R": "ModelSamplingAuraFlow"
-      },
       "widgets_values": [
-        1.15
-      ]
+        1.15,
+        "flow"
+      ],
+      "widgets_values_named": {
+        "shift": 1.15,
+        "sampling": "flow"
+      }
     },
     {
       "id": 11,
@@ -600,8 +811,18 @@
         100
       ],
       "flags": {},
-      "order": 11,
+      "order": 20,
       "mode": 0,
+      "properties": {
+        "aux_id": "lonecatone23/comfyUI-BlackwellAttentionFix",
+        "ver": "42428da9c5039f0ee4bfcb8f0db310d1904dfe60",
+        "Node name for S&R": "BlackwellAttentionFix",
+        "ue_properties": {
+          "widget_ue_connectable": {},
+          "version": "8.0.2",
+          "input_ue_unconnectable": {}
+        }
+      },
       "inputs": [
         {
           "name": "model",
@@ -611,34 +832,44 @@
       ],
       "outputs": [
         {
-          "name": "MODEL",
+          "name": "model",
           "type": "MODEL",
           "links": [
             5
           ]
         }
       ],
-      "properties": {
-        "Node name for S&R": "BlackwellAttentionFix"
-      },
       "widgets_values": [
         "pytorch"
-      ]
+      ],
+      "widgets_values_named": {
+        "mode": "pytorch"
+      }
     },
     {
       "id": 12,
       "type": "KSampler",
       "pos": [
-        2450,
-        0
+        2529.265205978098,
+        37.981200478933076
       ],
       "size": [
         300,
-        200
+        474
       ],
       "flags": {},
-      "order": 12,
+      "order": 21,
       "mode": 0,
+      "properties": {
+        "cnr_id": "comfy-core",
+        "ver": "0.47.0",
+        "Node name for S&R": "KSampler",
+        "ue_properties": {
+          "widget_ue_connectable": {},
+          "version": "8.0.2",
+          "input_ue_unconnectable": {}
+        }
+      },
       "inputs": [
         {
           "name": "model",
@@ -670,18 +901,24 @@
           ]
         }
       ],
-      "properties": {
-        "Node name for S&R": "KSampler"
-      },
       "widgets_values": [
         11980427,
         "fixed",
         8,
         1,
-        "euler",
-        "beta",
+        "er_sde",
+        "simple",
         1
-      ]
+      ],
+      "widgets_values_named": {
+        "seed": 11980427,
+        "control_after_generate": "fixed",
+        "steps": 8,
+        "cfg": 1,
+        "sampler_name": "er_sde",
+        "scheduler": "simple",
+        "denoise": 1
+      }
     },
     {
       "id": 13,
@@ -695,8 +932,18 @@
         100
       ],
       "flags": {},
-      "order": 13,
+      "order": 22,
       "mode": 0,
+      "properties": {
+        "cnr_id": "comfy-core",
+        "ver": "0.47.0",
+        "Node name for S&R": "VAEDecode",
+        "ue_properties": {
+          "widget_ue_connectable": {},
+          "version": "8.0.2",
+          "input_ue_unconnectable": {}
+        }
+      },
       "inputs": [
         {
           "name": "samples",
@@ -717,11 +964,7 @@
             8
           ]
         }
-      ],
-      "properties": {
-        "Node name for S&R": "VAEDecode"
-      },
-      "widgets_values": []
+      ]
     },
     {
       "id": 14,
@@ -732,11 +975,21 @@
       ],
       "size": [
         300,
-        200
+        270
       ],
       "flags": {},
-      "order": 14,
+      "order": 23,
       "mode": 0,
+      "properties": {
+        "cnr_id": "comfy-core",
+        "ver": "0.47.0",
+        "Node name for S&R": "SaveImage",
+        "ue_properties": {
+          "widget_ue_connectable": {},
+          "version": "8.0.2",
+          "input_ue_unconnectable": {}
+        }
+      },
       "inputs": [
         {
           "name": "images",
@@ -744,51 +997,76 @@
           "link": 8
         }
       ],
-      "outputs": [],
-      "properties": {
-        "Node name for S&R": "SaveImage"
-      },
+      "outputs": [        {
+          "name": "images",
+          "type": "IMAGE",
+          "links": null
+        }
+      ],
       "widgets_values": [
         "CcC_Showcase_01_IdentityScene"
-      ]
+      ],
+      "widgets_values_named": {
+        "filename_prefix": "CcC_Showcase_01_IdentityScene"
+      }
     },
     {
       "id": 15,
       "type": "Note",
       "pos": [
-        2350,
-        520
+        2548.163181880047,
+        653.7599585762572
       ],
       "size": [
         700,
         380
       ],
       "flags": {},
-      "order": 15,
+      "order": 5,
       "mode": 0,
+      "properties": {
+        "Node name for S&R": "Note",
+        "ue_properties": {
+          "widget_ue_connectable": {},
+          "version": "8.0.2",
+          "input_ue_unconnectable": {}
+        }
+      },
       "inputs": [],
       "outputs": [],
-      "properties": {
-        "Node name for S&R": "Note"
-      },
       "widgets_values": [
         "SHOWCASE 01 / IDENTITY & SCENE TRANSFER\nInputs: scene + identity. SAM masks control scene person/outfit and subject face. Both visual references feed Qwen and VAE/RoPE. Prompt Creator generates the complete edit prompt; Edit performs generation. Start with your own source images; keep sampler seed fixed while tuning Boost. Mask composites are previews only; Reference receives original IMAGE and mask_attention."
-      ]
+      ],
+      "widgets_values_named": {
+        "text": "SHOWCASE 01 / IDENTITY & SCENE TRANSFER\nInputs: scene + identity. SAM masks control scene person/outfit and subject face. Both visual references feed Qwen and VAE/RoPE. Prompt Creator generates the complete edit prompt; Edit performs generation. Start with your own source images; keep sampler seed fixed while tuning Boost. Mask composites are previews only; Reference receives original IMAGE and mask_attention."
+      },
+      "color": "#432",
+      "bgcolor": "#653"
     },
     {
       "id": 18,
       "type": "CcCKrea2EditPromptCreator",
       "pos": [
-        1350,
-        600
+        1472.2003914076452,
+        685.8704821489617
       ],
       "size": [
         560,
         680
       ],
       "flags": {},
-      "order": 16,
+      "order": 14,
       "mode": 0,
+      "properties": {
+        "aux_id": "demonccc/ComfyUI-CcC-Krea2",
+        "ver": "9c9cd55421b3478e365771b9359775cd3120883c",
+        "Node name for S&R": "CcCKrea2EditPromptCreator",
+        "ue_properties": {
+          "widget_ue_connectable": {},
+          "version": "8.0.2",
+          "input_ue_unconnectable": {}
+        }
+      },
       "inputs": [
         {
           "name": "clip",
@@ -797,6 +1075,7 @@
         },
         {
           "name": "references",
+          "shape": 7,
           "type": "KREA2_REFERENCE_CHAIN",
           "link": 25
         }
@@ -820,7 +1099,9 @@
         {
           "name": "creator_info",
           "type": "STRING",
-          "links": []
+          "links": [
+            49
+          ]
         },
         {
           "name": "thinking",
@@ -830,35 +1111,61 @@
           ]
         }
       ],
-      "properties": {
-        "Node name for S&R": "CcCKrea2EditPromptCreator"
-      },
+      "title": "Prompt Creator - create_from_image_i2i",
       "widgets_values": [
         "create_from_image_i2i",
         "full",
-        "Image 1 is the scene blueprint: preserve the scene, pose, clothing, accessories, action, framing, and lighting. Image 2 supplies only the new person's identity, face, body shape, and proportions. Describe the desired resulting photograph in detailed concrete English, without referring to image numbers in the final prompt. Preserve all other people in the scene.",
+        "Create a prompt to remove and replace only the identity and the body of the woman of the image 1 with the woman of the image 2. The woman of the image 2 must use the same outfit of the woman of image 1. All clothing, footwear, and accessories in the final image must come exclusively from image 1. Do not describe, copy, or include any clothing or accessories from image 2. Maintain the body shape of the woman of the image 2. Do not preserve the body shape, silhouette, proportions, or build of the woman of image 1. The final result must use the body shape, body proportions, overall build, and silhouette of the woman of image 2. Start the prompt with: \"Change the identity and body of the woman of the scene image with the woman of the subject image...\" and describe the outfit of image 1 as if the woman in image 2 were wearing it. The final prompt must explicitly describe the visible body shape, build, silhouette, and proportions of the woman of image 2 in concrete visual terms, based strictly on what is observable in image 2, without inventing or exaggerating physical characteristics. Describe these physical characteristics directly and independently, without comparing them to the woman of image 1. Never use comparative descriptions such as \"more\", \"less\", \"than the original\", or \"compared to the scene image\" when describing the woman's body.",
         true,
         4096,
         0.25,
         0.9,
-        0
+        96214565211625,
+        "randomize"
       ],
-      "title": "Prompt Creator - Scene + Subject"
+      "widgets_values_named": {
+        "mode": "create_from_image_i2i",
+        "image_analysis_mode": "full",
+        "instructions": "Create a prompt to remove and replace only the identity and the body of the woman of the image 1 with the woman of the image 2. The woman of the image 2 must use the same outfit of the woman of image 1. All clothing, footwear, and accessories in the final image must come exclusively from image 1. Do not describe, copy, or include any clothing or accessories from image 2. Maintain the body shape of the woman of the image 2. Do not preserve the body shape, silhouette, proportions, or build of the woman of image 1. The final result must use the body shape, body proportions, overall build, and silhouette of the woman of image 2. Start the prompt with: \"Change the identity and body of the woman of the scene image with the woman of the subject image...\" and describe the outfit of image 1 as if the woman in image 2 were wearing it. The final prompt must explicitly describe the visible body shape, build, silhouette, and proportions of the woman of image 2 in concrete visual terms, based strictly on what is observable in image 2, without inventing or exaggerating physical characteristics. Describe these physical characteristics directly and independently, without comparing them to the woman of image 1. Never use comparative descriptions such as \"more\", \"less\", \"than the original\", or \"compared to the scene image\" when describing the woman's body.",
+        "thinking": true,
+        "max_tokens": 4096,
+        "temperature": 0.25,
+        "top_p": 0.9,
+        "seed": 96214565211625,
+        "control_after_generate": "randomize"
+      }
     },
     {
       "id": 70,
       "type": "CheckpointLoaderSimple",
       "pos": [
-        -1500,
-        -150
+        -1244.0397195722644,
+        350.36116062166036
       ],
       "size": [
         355,
         105
       ],
       "flags": {},
-      "order": 17,
+      "order": 6,
       "mode": 0,
+      "properties": {
+        "cnr_id": "comfy-core",
+        "ver": "0.47.0",
+        "Node name for S&R": "CheckpointLoaderSimple",
+        "models": [
+          {
+            "name": "sam3.1_multiplex_fp16.safetensors",
+            "url": "https://huggingface.co/Comfy-Org/sam3.1/resolve/main/checkpoints/sam3.1_multiplex_fp16.safetensors",
+            "directory": "checkpoints"
+          }
+        ],
+        "ue_properties": {
+          "widget_ue_connectable": {},
+          "version": "8.0.2",
+          "input_ue_unconnectable": {}
+        }
+      },
       "inputs": [],
       "outputs": [
         {
@@ -866,7 +1173,8 @@
           "type": "MODEL",
           "links": [
             32,
-            37
+            37,
+            47
           ]
         },
         {
@@ -874,7 +1182,8 @@
           "type": "CLIP",
           "links": [
             33,
-            38
+            38,
+            48
           ]
         },
         {
@@ -883,35 +1192,38 @@
           "links": []
         }
       ],
-      "properties": {
-        "Node name for S&R": "CheckpointLoaderSimple",
-        "models": [
-          {
-            "name": "sam3.1_multiplex_fp16.safetensors",
-            "url": "https://huggingface.co/Comfy-Org/sam3.1/resolve/main/checkpoints/sam3.1_multiplex_fp16.safetensors",
-            "directory": "checkpoints"
-          }
-        ]
-      },
+      "title": "SAM 3.1 checkpoint",
       "widgets_values": [
         "sam3.1_multiplex_fp16.safetensors"
       ],
-      "title": "SAM 3.1 checkpoint"
+      "widgets_values_named": {
+        "ckpt_name": "sam3.1_multiplex_fp16.safetensors"
+      }
     },
     {
       "id": 71,
       "type": "CcCKrea2Mask",
       "pos": [
-        -1050,
-        500
+        -742.7155303990008,
+        426.94311893260203
       ],
       "size": [
         355,
         290
       ],
       "flags": {},
-      "order": 18,
+      "order": 9,
       "mode": 0,
+      "properties": {
+        "aux_id": "demonccc/ComfyUI-CcC-Krea2",
+        "ver": "9c9cd55421b3478e365771b9359775cd3120883c",
+        "Node name for S&R": "CcCKrea2Mask",
+        "ue_properties": {
+          "widget_ue_connectable": {},
+          "version": "8.0.2",
+          "input_ue_unconnectable": {}
+        }
+      },
       "inputs": [
         {
           "name": "image",
@@ -919,19 +1231,28 @@
           "link": 31
         },
         {
-          "name": "previous_mask_attention",
-          "type": "KREA2_MASK_CHAIN",
+          "name": "mask",
+          "shape": 7,
+          "type": "MASK",
           "link": null
         },
         {
           "name": "sam_model",
+          "shape": 7,
           "type": "MODEL",
           "link": 32
         },
         {
           "name": "sam_clip",
+          "shape": 7,
           "type": "CLIP",
           "link": 33
+        },
+        {
+          "name": "previous_mask_attention",
+          "shape": 7,
+          "type": "KREA2_MASK_CHAIN",
+          "link": null
         }
       ],
       "outputs": [
@@ -939,7 +1260,7 @@
           "name": "image",
           "type": "IMAGE",
           "links": [
-            34
+            59
           ]
         },
         {
@@ -951,7 +1272,7 @@
           "name": "mask_attention",
           "type": "KREA2_MASK_CHAIN",
           "links": [
-            35
+            60
           ]
         },
         {
@@ -965,34 +1286,50 @@
           "links": []
         }
       ],
-      "properties": {
-        "Node name for S&R": "CcCKrea2Mask"
-      },
+      "title": "Scene person — reduce identity",
       "widgets_values": [
         "sam3",
-        "person",
+        "face",
         -2,
         0.5,
         "#000000",
         false,
         false
       ],
-      "title": "Scene person — reduce identity"
+      "widgets_values_named": {
+        "source": "sam3",
+        "prompt": "face",
+        "boost": -2,
+        "confidence": 0.5,
+        "composite_color": "#000000",
+        "invert": false,
+        "unload_sam_model": false
+      }
     },
     {
       "id": 72,
       "type": "CcCKrea2Mask",
       "pos": [
-        -650,
-        500
+        -1034.766212319678,
+        917.7934556704643
       ],
       "size": [
         355,
         290
       ],
       "flags": {},
-      "order": 19,
+      "order": 10,
       "mode": 0,
+      "properties": {
+        "aux_id": "demonccc/ComfyUI-CcC-Krea2",
+        "ver": "9c9cd55421b3478e365771b9359775cd3120883c",
+        "Node name for S&R": "CcCKrea2Mask",
+        "ue_properties": {
+          "widget_ue_connectable": {},
+          "version": "8.0.2",
+          "input_ue_unconnectable": {}
+        }
+      },
       "inputs": [
         {
           "name": "image",
@@ -1000,19 +1337,28 @@
           "link": 36
         },
         {
-          "name": "previous_mask_attention",
-          "type": "KREA2_MASK_CHAIN",
+          "name": "mask",
+          "shape": 7,
+          "type": "MASK",
           "link": null
         },
         {
           "name": "sam_model",
+          "shape": 7,
           "type": "MODEL",
           "link": 37
         },
         {
           "name": "sam_clip",
+          "shape": 7,
           "type": "CLIP",
           "link": 38
+        },
+        {
+          "name": "previous_mask_attention",
+          "shape": 7,
+          "type": "KREA2_MASK_CHAIN",
+          "link": null
         }
       ],
       "outputs": [
@@ -1020,7 +1366,7 @@
           "name": "image",
           "type": "IMAGE",
           "links": [
-            39
+            43
           ]
         },
         {
@@ -1032,7 +1378,7 @@
           "name": "mask_attention",
           "type": "KREA2_MASK_CHAIN",
           "links": [
-            40
+            44
           ]
         },
         {
@@ -1046,29 +1392,50 @@
           "links": []
         }
       ],
-      "properties": {
-        "Node name for S&R": "CcCKrea2Mask"
-      },
+      "title": "Subject face — preserve identity",
       "widgets_values": [
         "sam3",
-        "face",
-        3,
+        "woman",
+        4,
         0.5,
         "#000000",
         false,
         false
       ],
-      "title": "Subject face — preserve identity"
+      "widgets_values_named": {
+        "source": "sam3",
+        "prompt": "woman",
+        "boost": 4,
+        "confidence": 0.5,
+        "composite_color": "#000000",
+        "invert": false,
+        "unload_sam_model": false
+      }
     },
     {
+      "id": 90,
       "type": "PreviewAny",
+      "pos": [
+        2100,
+        520
+      ],
       "size": [
-        300,
-        220
+        358.38575453686735,
+        301.98870230942146
       ],
       "flags": {},
+      "order": 15,
       "mode": 0,
-      "order": 20,
+      "properties": {
+        "cnr_id": "comfy-core",
+        "ver": "0.47.0",
+        "Node name for S&R": "PreviewAny",
+        "ue_properties": {
+          "widget_ue_connectable": {},
+          "version": "8.0.2",
+          "input_ue_unconnectable": {}
+        }
+      },
       "inputs": [
         {
           "name": "source",
@@ -1083,26 +1450,34 @@
           "links": []
         }
       ],
-      "properties": {
-        "Node name for S&R": "PreviewAny"
-      },
-      "widgets_values": [],
-      "id": 90,
       "title": "Generated prompt",
-      "pos": [
-        2100,
-        520
-      ]
+      "widgets_values": [],
+      "widgets_values_named": {}
     },
     {
+      "id": 91,
       "type": "PreviewAny",
+      "pos": [
+        2082.6084291794873,
+        946.5240536654322
+      ],
       "size": [
         300,
         220
       ],
       "flags": {},
+      "order": 18,
       "mode": 0,
-      "order": 21,
+      "properties": {
+        "cnr_id": "comfy-core",
+        "ver": "0.47.0",
+        "Node name for S&R": "PreviewAny",
+        "ue_properties": {
+          "widget_ue_connectable": {},
+          "version": "8.0.2",
+          "input_ue_unconnectable": {}
+        }
+      },
       "inputs": [
         {
           "name": "source",
@@ -1117,16 +1492,168 @@
           "links": []
         }
       ],
-      "properties": {
-        "Node name for S&R": "PreviewAny"
-      },
-      "widgets_values": [],
-      "id": 91,
       "title": "Qwen thinking",
+      "widgets_values": [],
+      "widgets_values_named": {}
+    },
+    {
+      "id": 92,
+      "type": "CcCKrea2Mask",
       "pos": [
-        2100,
-        790
-      ]
+        -523.3106558569144,
+        946.8820286993449
+      ],
+      "size": [
+        355,
+        290
+      ],
+      "flags": {},
+      "order": 12,
+      "mode": 0,
+      "properties": {
+        "aux_id": "demonccc/ComfyUI-CcC-Krea2",
+        "ver": "9c9cd55421b3478e365771b9359775cd3120883c",
+        "Node name for S&R": "CcCKrea2Mask",
+        "ue_properties": {
+          "widget_ue_connectable": {},
+          "version": "8.0.2",
+          "input_ue_unconnectable": {}
+        }
+      },
+      "inputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 43
+        },
+        {
+          "name": "mask",
+          "shape": 7,
+          "type": "MASK",
+          "link": null
+        },
+        {
+          "name": "sam_model",
+          "shape": 7,
+          "type": "MODEL",
+          "link": 47
+        },
+        {
+          "name": "sam_clip",
+          "shape": 7,
+          "type": "CLIP",
+          "link": 48
+        },
+        {
+          "name": "previous_mask_attention",
+          "shape": 7,
+          "type": "KREA2_MASK_CHAIN",
+          "link": 44
+        }
+      ],
+      "outputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "links": [
+            46
+          ]
+        },
+        {
+          "name": "mask",
+          "type": "MASK",
+          "links": []
+        },
+        {
+          "name": "mask_attention",
+          "type": "KREA2_MASK_CHAIN",
+          "links": [
+            45
+          ]
+        },
+        {
+          "name": "composite_image",
+          "type": "IMAGE",
+          "links": []
+        },
+        {
+          "name": "info",
+          "type": "STRING",
+          "links": []
+        }
+      ],
+      "title": "Subject face — preserve identity",
+      "widgets_values": [
+        "sam3",
+        "outfit, clothes",
+        -10,
+        0,
+        "#000000",
+        false,
+        false
+      ],
+      "widgets_values_named": {
+        "source": "sam3",
+        "prompt": "outfit, clothes",
+        "boost": -10,
+        "confidence": 0,
+        "composite_color": "#000000",
+        "invert": false,
+        "unload_sam_model": false
+      }
+    },
+    {
+      "id": 93,
+      "type": "PreviewAny",
+      "pos": [
+        2147.305671261132,
+        1258.2751008545206
+      ],
+      "size": [
+        210,
+        122
+      ],
+      "flags": {},
+      "order": 17,
+      "mode": 0,
+      "properties": {
+        "cnr_id": "comfy-core",
+        "ver": "0.47.0",
+        "Node name for S&R": "PreviewAny",
+        "ue_properties": {
+          "version": "8.0.2",
+          "widget_ue_connectable": {},
+          "input_ue_unconnectable": {},
+          "title_regex": null,
+          "input_regex": null,
+          "group_regex": null,
+          "title_regex_invert": false,
+          "input_regex_invert": false,
+          "group_regex_invert": false,
+          "apply_to_unrepeated": 0,
+          "send_to_any": 0,
+          "string_to_combo": 0,
+          "repeated_type_rule": 0,
+          "group_restricted": 0,
+          "color_restricted": 0
+        }
+      },
+      "inputs": [
+        {
+          "name": "source",
+          "type": "*",
+          "link": 49
+        }
+      ],
+      "outputs": [
+        {
+          "name": "STRING",
+          "type": "STRING",
+          "links": null
+        }
+      ],
+      "widgets_values": [],
+      "widgets_values_named": {}
     }
   ],
   "links": [
@@ -1171,14 +1698,6 @@
       "IMAGE"
     ],
     [
-      9,
-      4,
-      0,
-      9,
-      0,
-      "MODEL"
-    ],
-    [
       10,
       2,
       0,
@@ -1211,6 +1730,94 @@
       "MODEL"
     ],
     [
+      20,
+      3,
+      0,
+      17,
+      0,
+      "VAE"
+    ],
+    [
+      23,
+      17,
+      0,
+      9,
+      3,
+      "LATENT"
+    ],
+    [
+      26,
+      2,
+      0,
+      18,
+      0,
+      "CLIP"
+    ],
+    [
+      27,
+      18,
+      0,
+      9,
+      4,
+      "STRING"
+    ],
+    [
+      31,
+      5,
+      0,
+      71,
+      0,
+      "IMAGE"
+    ],
+    [
+      36,
+      6,
+      0,
+      72,
+      0,
+      "IMAGE"
+    ],
+    [
+      41,
+      18,
+      0,
+      90,
+      0,
+      "STRING"
+    ],
+    [
+      42,
+      18,
+      3,
+      91,
+      0,
+      "STRING"
+    ],
+    [
+      29,
+      7,
+      0,
+      8,
+      1,
+      "KREA2_REFERENCE_CHAIN"
+    ],
+    [
+      30,
+      5,
+      0,
+      17,
+      1,
+      "IMAGE"
+    ],
+    [
+      28,
+      18,
+      1,
+      9,
+      5,
+      "KREA2_REFERENCE_CHAIN"
+    ],
+    [
       17,
       9,
       1,
@@ -1235,76 +1842,12 @@
       "LATENT"
     ],
     [
-      20,
-      3,
-      0,
-      17,
-      0,
-      "VAE"
-    ],
-    [
-      23,
-      17,
-      0,
-      9,
-      3,
-      "LATENT"
-    ],
-    [
       25,
       8,
       0,
       18,
       1,
       "KREA2_REFERENCE_CHAIN"
-    ],
-    [
-      26,
-      2,
-      0,
-      18,
-      0,
-      "CLIP"
-    ],
-    [
-      27,
-      18,
-      0,
-      9,
-      4,
-      "STRING"
-    ],
-    [
-      28,
-      18,
-      1,
-      9,
-      5,
-      "KREA2_REFERENCE_CHAIN"
-    ],
-    [
-      29,
-      7,
-      0,
-      8,
-      1,
-      "KREA2_REFERENCE_CHAIN"
-    ],
-    [
-      30,
-      5,
-      0,
-      17,
-      1,
-      "IMAGE"
-    ],
-    [
-      31,
-      5,
-      0,
-      71,
-      0,
-      "IMAGE"
     ],
     [
       32,
@@ -1323,30 +1866,6 @@
       "CLIP"
     ],
     [
-      34,
-      71,
-      0,
-      7,
-      0,
-      "IMAGE"
-    ],
-    [
-      35,
-      71,
-      2,
-      7,
-      1,
-      "KREA2_MASK_CHAIN"
-    ],
-    [
-      36,
-      6,
-      0,
-      72,
-      0,
-      "IMAGE"
-    ],
-    [
       37,
       70,
       0,
@@ -1363,47 +1882,107 @@
       "CLIP"
     ],
     [
-      39,
+      43,
       72,
       0,
-      8,
+      92,
       0,
       "IMAGE"
     ],
     [
-      40,
+      44,
       72,
+      2,
+      92,
+      4,
+      "KREA2_MASK_CHAIN"
+    ],
+    [
+      45,
+      92,
       2,
       8,
       2,
       "KREA2_MASK_CHAIN"
     ],
     [
-      41,
-      18,
+      46,
+      92,
       0,
-      90,
+      8,
+      0,
+      "IMAGE"
+    ],
+    [
+      47,
+      70,
+      0,
+      92,
+      2,
+      "MODEL"
+    ],
+    [
+      48,
+      70,
+      1,
+      92,
+      3,
+      "CLIP"
+    ],
+    [
+      49,
+      18,
+      2,
+      93,
       0,
       "STRING"
     ],
     [
-      42,
-      18,
-      3,
-      91,
+      52,
+      4,
       0,
-      "STRING"
+      9,
+      0,
+      "MODEL"
+    ],
+    [
+      59,
+      71,
+      0,
+      7,
+      0,
+      "IMAGE"
+    ],
+    [
+      60,
+      71,
+      2,
+      7,
+      2,
+      "KREA2_MASK_CHAIN"
     ]
   ],
   "groups": [],
-  "version": 0.4,
+  "config": {},
   "extra": {
     "ds": {
-      "scale": 0.42,
+      "scale": 0.880937817260514,
       "offset": [
-        300,
-        200
+        590.5989526788973,
+        120.87923970285051
       ]
-    }
+    },
+    "ue_links": [],
+    "links_added_by_ue": [],
+    "frontendVersion": "1.61.13",
+    "VHS_latentpreview": false,
+    "VHS_latentpreviewrate": 0,
+    "VHS_MetadataImage": true,
+    "VHS_KeepIntermediate": true
+  },
+  "version": 0.4,
+  "seed_widgets": {
+    "12": 0,
+    "18": 7
   }
 }
