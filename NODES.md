@@ -99,6 +99,27 @@ reference VAE/RoPE path is independent of this selection.
 Old mode values including `reference`, `style`, and `context` must be
 migrated explicitly. Outdated saved widgets are not reinterpreted.
 
+### Spatial Vision masking in Reference → Edit
+
+Connect `Krea2 CcC Mask.mask_attention` to
+`Krea2 CcC Reference.mask_attention` while keeping the original source
+IMAGE connected to `Reference.image`. Do **not** replace it with
+`composite_image`: that output contains intentionally composited RGB pixels.
+
+The Mask Boost maps to Qwen visibility as `clamp(1 + boost/10, 0, 1)`:
+`-10` fully hides the region, `-5` gives 50% visibility, and `0` or
+greater gives 100%. This is **not** the VAE/RoPE Boost mapping.
+
+Edit Vision `visual` retains image tokens except merged Qwen 2 × 2 groups
+containing **any fully hidden patch**; those entire groups are removed.
+Hidden patches are excluded as attention keys, **without** zeroing patch
+features or recoloring the image. `semantic` removes every visual image
+token row after encoding while keeping the encoded text rows. The user
+confirmed that the strict group exclusion resolved the gray artifact
+observed with `visual`. See [VISION_MASKING.md](VISION_MASKING.md).
+
+
+
 ## Krea2 CcC Size Resolver
 
 Inputs:
@@ -234,7 +255,27 @@ created_prompt is always post-processed before it reaches Edit. Visible referenc
 - "Krea Image N" is normalized to "Image N";
 - the internal reference edit image must be converted into explicit scene instructions and must not be named in the final prompt.
 
-Prompt Creator analyzes every source from the ordered reference chain once. With `image_analysis_mode=full`, it sees original images. With `masked`, it also forwards each reference's spatial mask to the native Qwen3-VL vision encoder, suppressing hidden patch features without recoloring the input. References without masks remain unchanged. The `references` output passes the chain through unchanged.
+### Spatial Vision masking in Prompt Creator
+
+`image_analysis_mode=full` analyzes the untouched original images and
+disables spatial Vision blinding for prompt creation. With `masked`, the
+same untouched images enter Qwen, accompanied by per-reference
+`vision_visibility_map`. The established `mode="prompt"` encoder path
+suppresses hidden patch features, blocks hidden attention keys and applies
+visibility to merger/DeepStack features, including a conservative border
+halo. In user testing, a region with Mask Boost `-10` was **not visible**
+to Prompt Creator.
+
+This setting influences **only Qwen's analysis and `created_prompt`**.
+Prompt Creator returns the original `references` chain, including its
+masks, unchanged. It must not overwrite or interfere with the distinct
+`mode="edit"` path used by Reference → Edit. A reference without a mask
+stays visible. Diagnostics in `creator_info` include
+`Image Analysis Mode`, mask counts applied and blocked/partial Qwen patch
+statistics.
+
+See [VISION_MASKING.md](VISION_MASKING.md) for both paths, the 2 × 2
+merged-token rule, wiring, and regression boundaries.
 
 ## Krea2 CcC Edit
 
