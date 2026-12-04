@@ -236,4 +236,14 @@ def test_masked_vision_encoder_is_invariant_to_hidden_source_pixels(monkeypatch)
     # conditioning layer drops it; we never inject zero/gray placeholders.
     assert torch.count_nonzero(ed_a[~keep]) > 0
     assert st_a["edit_merged_visibility"][0].equal(st_b["edit_merged_visibility"][0])
+    # Mixed 2x2 groups must not remain visible merely because their
+    # average is positive. The strict Edit mask rejects any blocked patch.
+    patches, average = spatial._patch_visibility(
+        visibility, torch.tensor([[1, 6, 6]]), torch.device("cpu"),
+        conservative_halo=True,
+    )
+    strict = patches.reshape(-1, 4).amin(dim=1)
+    torch.testing.assert_close(st_a["edit_merged_visibility"][0], strict)
+    assert torch.all(strict <= average)
+
 
