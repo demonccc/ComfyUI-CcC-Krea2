@@ -113,31 +113,27 @@ regional `mask_attention`.
 `vision_weight` scales retained visual rows (Visual only). It has no direct
 rows to scale in Semantic. Source images can be resized before encoding using
 `vision_resize` / `vision_max_edge`. VAE/RoPE positioning and Boost are separate.
-When `mask_attention` is connected, **Edit Vision** receives the original
-image and a numeric visibility map; `-10` excludes affected patches from
-attention, `-5` downweights them, and `0` or above is neutral.
-Edit now applies **key-only attention exclusion** in Qwen's vision
-transformer instead of multiplying patch/merger/DeepStack features by zero.
-This avoids injecting unnatural empty (gray-like) visual feature vectors.
-A merged image token is excluded from final Edit conditioning
-(including its negative branch) whenever **any** of its four source
-patches is fully hidden; this avoids keeping a mixed visible/hidden token
-just because its average visibility is positive. Groups with no fully
-hidden patch are retained, including partially attenuated groups.
-Semantic continues to remove all image-token rows after encoding. Edit's `edit_info` reports blocked/partial patches and removed
-image-token counts. VAE/RoPE masks are independent and unchanged.
+For the complete implementation, mask/Boost mapping, validation notes and
+regression boundaries, see **[Spatial Vision masking: Prompt Creator and
+Reference → Edit](VISION_MASKING.md)**.
 
-**Prompt Creator** has a separate experimental path. With
-`image_analysis_mode=full`, it analyzes every original image unmasked.
-With `masked`, it receives the originals and uses its own spatial attention
-filter (including key exclusion and border halo). Both flows share the
-reference metadata but select different encoder behavior at runtime;
-Prompt Creator forwards the chain unmodified to Edit.
+**Reference → Edit** uses a native numerical Qwen patch visibility map, not an
+RGB composite. In `visual` mode, fully hidden patches are excluded as
+attention keys **without zeroing patch/merger features**; when any patch in
+a 2 × 2 Qwen merge group is hidden, the whole merged image token is excluded
+from conditioning. This conservative rule fixed the reported gray output.
+`semantic` encodes with the same mask, then removes every visual image row.
 
-The colored `composite_image` remains a preview-only output. Neither
-Edit Vision nor Prompt Creator is fed an artificial gray or colored image.
-The VAE/RoPE masks continue to operate independently. End-to-end Qwen
-generation should be verified in the installed ComfyUI runtime.
+**Prompt Creator** preserves its independently validated mask behavior:
+`image_analysis_mode=full` analyzes original unmasked images; `masked`
+uses its existing feature- and key-masking hooks with a conservative border
+halo. A Mask Boost of `-10` was verified to hide the selected content from
+analysis. Prompt Creator passes the Reference chain through unchanged.
+
+Connect the Mask's `mask_attention` to Reference, **not** its
+`composite_image` as the source image. `composite_image` is a real
+pixel-colored IMAGE suitable for previews, and connecting it as input would
+intentionally feed altered pixels to Qwen. VAE/RoPE remains independent.
 
 Old saved mode values (`reference`, `style`, `context`, internal names) are
 **not silently mapped** to these modes. Migrate outdated workflows explicitly.
