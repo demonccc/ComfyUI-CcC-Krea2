@@ -227,9 +227,15 @@ def _spatial_preprocess(self, embed, device):
         "partial": int(((patches > 0) & (patches < 1)).sum().item()),
     })
     if edit_mode:
-        # Remove fully excluded merged tokens downstream instead of creating
-        # zero-valued visual features at the Qwen patch or merger stages.
-        state["edit_merged_visibility"][index] = merged.detach().cpu()
+        # A Qwen output token represents a 2x2 group of vision patches.
+        # The mean visibility can be positive even when one patch is fully
+        # hidden, leaking a partially obscured region into Visual mode.
+        # Drop the WHOLE output token if any of its four patches is blocked.
+        # Keep the Prompt Creator's spatial map and encoding unchanged.
+        merged_keep = patches.reshape(-1, 4).amin(dim=1)
+        if merged_keep.numel() != merged.numel():
+            raise ValueError("[Krea2 CcC] Edit Vision merged mask size mismatch.")
+        state["edit_merged_visibility"][index] = merged_keep.detach().cpu()
     return features, {"grid": grid, "deepstack": deepstack}
 
 
