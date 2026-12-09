@@ -32,6 +32,15 @@ function latentPresetDimensions(ratio, mp) {
     const h = Math.max(1024, Math.min(2048, Math.round(Math.sqrt(area * b / a) / 16) * 16));
     return [w, h];
 }
+// Remove the obsolete geometry_policy combo from saved positional values.
+function migrateRemovedGeometryPolicy(info) {
+    const values = info?.widgets_values;
+    if (!Array.isArray(values)) return;
+    const index = values.findIndex(v =>
+        v === "nearest_krea_aspect" || v === "preserve_aspect_krea_bounds");
+    if (index >= 0) values.splice(index, 1);
+}
+
 function migrateLegacyLatentPreset(info, node) {
     const values = info?.widgets_values;
     if (!Array.isArray(values)) return;
@@ -98,12 +107,10 @@ function scheduleWidgetRefresh(node, refresh) {
 function normalizeT2ICurrentWidgets(node) {
     const find = name => node.widgets?.find(w => w.name === name);
     const mode = find("dimensions"), aspect = find("aspect_ratio"), mp = find("megapixels");
-    const batch = find("batch_size"), policy = find("geometry_policy");
+    const batch = find("batch_size");
     if (mode && !["preset", "fixed"].includes(mode.value)) mode.value = "preset";
     if (aspect && !LATENT_ASPECT_RATIOS[aspect.value]) aspect.value = "1:1";
     if (mp && !Number.isFinite(Number(mp.value))) mp.value = 1;
-    if (policy && !["nearest_krea_aspect", "preserve_aspect_krea_bounds"].includes(policy.value))
-        policy.value = "preserve_aspect_krea_bounds";
     if (batch && (!Number.isFinite(Number(batch.value)) || Number(batch.value) < 1 || Number(batch.value) > 64))
         batch.value = 1;
 }
@@ -135,7 +142,6 @@ function migrateLegacyT2IWidgets(node, values) {
     assign("dimensions", "preset");
     assign("aspect_ratio", aspect);
     assign("megapixels", mp);
-    assign("geometry_policy", "preserve_aspect_krea_bounds");
     assign("batch_size", Math.max(1, Math.min(64, Number(values[3]) || 1)));
     const negativeIndex = values.length >= 11 ? 10 : 6;
     assign("negative_prompt", String(values[negativeIndex] ?? ""));
@@ -400,7 +406,6 @@ app.registerExtension({
                 setWidgetDisabled(node, "megapixels", mode !== "preset");
                 setWidgetDisabled(node, "width", mode !== "fixed");
                 setWidgetDisabled(node, "height", mode !== "fixed");
-                setWidgetDisabled(node, "geometry_policy", true);
                 if (aspectWidget && mpWidget) {
                     const [low, high] = latentPresetBounds(aspectWidget.value);
                     const min = Math.ceil((low - 1e-9) * 100) / 100;
@@ -430,6 +435,7 @@ app.registerExtension({
                 const legacyValues = Array.isArray(info?.widgets_values)
                     ? [...info.widgets_values] : null;
                 migrateT2IPresetLabel(info, node);
+                migrateRemovedGeometryPolicy(info);
                 const result = originalConfigure?.call(this, info, ...rest);
                 if (legacyValues) migrateLegacyT2IWidgets(node, legacyValues);
                 updateDimensionsState();
@@ -460,7 +466,6 @@ app.registerExtension({
                 setDisabled("height", mode !== "fixed");
                 setDisabled("aspect_ratio", mode !== "preset");
                 setDisabled("megapixels", mode !== "preset");
-                setDisabled("geometry_policy", mode !== "from_image");
                 if (aspectWidget && mpWidget) {
                     if (!LATENT_ASPECT_RATIOS[aspectWidget.value]) aspectWidget.value = "1:1";
                     const [low, high] = latentPresetBounds(aspectWidget.value);
@@ -528,6 +533,7 @@ app.registerExtension({
             const originalConfigure = node.onConfigure;
             node.onConfigure = function (info, ...rest) {
                 migrateLegacyLatentPreset(info, node);
+                migrateRemovedGeometryPolicy(info);
                 const result = originalConfigure?.call(this, info, ...rest);
                 updateDimensionsState();
                 updateContentState();

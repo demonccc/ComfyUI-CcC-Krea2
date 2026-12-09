@@ -7,7 +7,6 @@ import torch
 from ..constants import NODE_CATEGORY
 from ..geometry import resize_tensor
 from ..krea_geometry import (
-    GEOMETRY_POLICIES,
     KREA_MIN_SIDE,
     KREA_MAX_SIDE,
     KREA_ALIGNMENT,
@@ -16,7 +15,7 @@ from ..krea_geometry import (
     KREA_DEFAULT_MEGAPIXELS,
     preset_mp_geometry,
     resolve_krea_fixed_geometry,
-    resolve_krea_geometry,
+    resolve_krea_from_image_geometry,
 )
 from ..target_latent import get_image_dims, normalize_vae_output
 from .vision_reference_node import CcCKrea2VisionReference
@@ -34,7 +33,6 @@ def _resolve_dimensions(
     height: int,
     aspect_ratio: str,
     megapixels: float,
-    geometry_policy: str,
 ) -> Tuple[int, int, str]:
     if dimensions == "preset":
         target_w, target_h = preset_mp_geometry(aspect_ratio, megapixels)
@@ -44,11 +42,11 @@ def _resolve_dimensions(
         if dimensions_image is None:
             raise ValueError("[Krea2 CcC Edit] dimensions='from_image' requires dimensions_image.")
         src_h, src_w = get_image_dims(dimensions_image)
-        target_w, target_h = resolve_krea_geometry(src_w, src_h, geometry_policy)
+        target_w, target_h = resolve_krea_from_image_geometry(src_w, src_h)
         return (
             target_w,
             target_h,
-            f"image {src_w} x {src_h} -> {geometry_policy}",
+            f"image {src_w} x {src_h} -> automatic resize /{KREA_ALIGNMENT}",
         )
 
     if dimensions == "fixed":
@@ -190,8 +188,8 @@ class CcCKrea2Latent:
     FUNCTION = "process"
     DESCRIPTION = (
         "Builds the Krea2 Edit target latent. Dimensions can come from an image, fixed width/height, or a "
-        "aspect ratio and megapixel preset. Fixed and image-derived dimensions resolve through a Krea geometry policy; "
-        "presets bypass geometry resolution. Image content can use crop, contain, or stretch before VAE encoding. "
+        "aspect ratio and megapixel preset. Image-derived dimensions use automatic scaling and /16 alignment; "
+        "image content can use crop, contain, or stretch before VAE encoding. "
         "The target_image output matches the final target pixel grid and can be used to paint aligned attention masks."
     )
 
@@ -221,7 +219,6 @@ class CcCKrea2Latent:
                 ),
                 "aspect_ratio": (tuple(KREA_ASPECT_RATIOS), {"default": KREA_DEFAULT_ASPECT_RATIO}),
                 "megapixels": ("FLOAT", {"default": KREA_DEFAULT_MEGAPIXELS, "min": 1.0, "max": 4.0, "step": 0.01, "round": 0.01, "display": "slider"}),
-                "geometry_policy": (GEOMETRY_POLICIES, {"default": "preserve_aspect_krea_bounds"}),
                 "content": (CONTENT_MODES, {"default": "empty"}),
                 "content_fit": (CONTENT_FIT_MODES, {"default": "crop"}),
                 "latent_vision_enable": ("BOOLEAN", {"default": False}),
@@ -251,7 +248,7 @@ class CcCKrea2Latent:
         height=1024,
         aspect_ratio=KREA_DEFAULT_ASPECT_RATIO,
         megapixels=KREA_DEFAULT_MEGAPIXELS,
-        geometry_policy="preserve_aspect_krea_bounds",
+        geometry_policy=None,  # Deprecated Python API parameter, ignored.
         content="empty",
         content_fit="crop",
         latent_vision_enable=False,
@@ -277,7 +274,6 @@ class CcCKrea2Latent:
             height=height,
             aspect_ratio=aspect_ratio,
             megapixels=megapixels,
-            geometry_policy=geometry_policy,
         )
 
         # ComfyUI can restore a stale numeric widget value as a Vision mode.
@@ -322,7 +318,6 @@ class CcCKrea2Latent:
             f"Dimensions Source: {dimensions_label}",
             f"Target Pixel Geometry: {target_w} x {target_h}",
             f"Target Latent Geometry: {target_w // 8} x {target_h // 8}",
-            f"Geometry Policy: {geometry_policy if dimensions == 'from_image' else '<unused>'}",
             f"Content: {content}",
             f"Content Fit: {content_fit if content == 'from_image' else '<unused>'}",
             f"Resize Method: {'bicubic' if content == 'from_image' else '<unused>'}",

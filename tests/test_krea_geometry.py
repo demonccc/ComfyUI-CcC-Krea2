@@ -15,6 +15,7 @@ from ccc_krea2.krea_geometry import (
     preset_geometry,
     resolve_krea_geometry,
     resolve_krea_fixed_geometry,
+    resolve_krea_from_image_geometry,
 )
 from ccc_krea2.modular_nodes.latent_node import CcCKrea2Latent
 from ccc_krea2.t2i import CcCKrea2TextToImage
@@ -99,3 +100,31 @@ def test_fixed_widgets_respect_shared_limits():
         for axis in ("width", "height"):
             widget = required[axis][1]
             assert (widget["min"], widget["max"], widget["step"]) == (KREA_MIN_SIDE, KREA_MAX_SIDE, KREA_ALIGNMENT)
+
+
+def test_from_image_downscales_longest_side_and_aligns_proportionally():
+    assert resolve_krea_from_image_geometry(3000, 1800) == (2048, 1232)
+    assert resolve_krea_from_image_geometry(1800, 3000) == (1232, 2048)
+    assert resolve_krea_from_image_geometry(4000, 4000) == (2048, 2048)
+
+
+def test_from_image_aligns_both_sides_when_no_downscale_needed():
+    assert resolve_krea_from_image_geometry(1531, 1187) == (1536, 1184)
+    assert resolve_krea_from_image_geometry(1024, 2048) == (1024, 2048)
+
+
+def test_from_image_clamps_minimum_side_without_upscaling_other_dimension():
+    assert resolve_krea_from_image_geometry(1920, 900) == (1920, 1024)
+    assert resolve_krea_from_image_geometry(400, 800) == (1024, 1024)
+    assert resolve_krea_from_image_geometry(4000, 1000) == (2048, 1024)
+
+
+def test_from_image_disallows_nonpositive_source_geometry():
+    import pytest
+    with pytest.raises(ValueError, match="greater than zero"):
+        resolve_krea_from_image_geometry(0, 2000)
+
+
+def test_legacy_geometry_policy_widget_removed_from_both_nodes():
+    assert "geometry_policy" not in CcCKrea2Latent.INPUT_TYPES()["required"]
+    assert "geometry_policy" not in CcCKrea2TextToImage.INPUT_TYPES()["required"]

@@ -5,7 +5,6 @@ import torch
 
 from .constants import NODE_CATEGORY, LOGGER_PREFIX, VISION_PAD_TOKEN
 from .krea_geometry import (
-    GEOMETRY_POLICIES,
     KREA_MIN_SIDE,
     KREA_MAX_SIDE,
     KREA_ALIGNMENT,
@@ -145,10 +144,6 @@ class CcCKrea2TextToImage:
                     "INT",
                     {"default": 1024, "min": KREA_MIN_SIDE, "max": KREA_MAX_SIDE, "step": KREA_ALIGNMENT},
                 ),
-                "geometry_policy": (
-                    GEOMETRY_POLICIES,
-                    {"default": "preserve_aspect_krea_bounds"},
-                ),
                 "batch_size": ("INT", {"default": 1, "min": 1, "max": 64}),
             },
             "optional": {
@@ -168,7 +163,7 @@ class CcCKrea2TextToImage:
         megapixels: float = KREA_DEFAULT_MEGAPIXELS,
         width: int = 1024,
         height: int = 1024,
-        geometry_policy: str = "preserve_aspect_krea_bounds",
+        geometry_policy: str = None,  # Deprecated Python API parameter, ignored.
         batch_size: int = 1,
         negative_prompt: str = "",
         prompt_augmentation: Optional[Any] = None,

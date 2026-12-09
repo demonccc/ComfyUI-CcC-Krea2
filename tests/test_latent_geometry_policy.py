@@ -219,3 +219,15 @@ def test_latent_fixed_rejects_out_of_range_before_rounding():
         CcCKrea2Latent().process(
             vae=None, dimensions="fixed", width=1500, height=2050, content="empty",
         )
+
+
+def test_latent_from_image_uses_automatic_geometry_without_policy():
+    from ccc_krea2.modular_nodes.latent_node import _resolve_dimensions
+
+    image = torch.zeros((1, 1800, 3000, 3))
+    width, height, report = _resolve_dimensions(
+        dimensions="from_image", dimensions_image=image,
+        width=1024, height=1024, aspect_ratio="1:1", megapixels=1.0,
+    )
+    assert (width, height) == (2048, 1232)
+    assert "automatic resize" in report
