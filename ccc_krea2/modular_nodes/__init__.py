@@ -11,6 +11,7 @@ from .layout_node import CcCKrea2LayoutCell, CcCKrea2LayoutComposer
 from .paint_geometry_node import CcCKrea2PaintRestore
 from .paint_prepare_node import CcCKrea2PaintPrepare
 from .paint_node import CcCKrea2Paint
+from .mask_bbox_crop_node import CcCKrea2MaskBBoxCrop
 
 __all__ = [
     "CcCKrea2Reference",
@@ -25,4 +26,5 @@ __all__ = [
     "CcCKrea2PaintPrepare",
     "CcCKrea2PaintRestore",
     "CcCKrea2Paint",
+    "CcCKrea2MaskBBoxCrop",
 ]
