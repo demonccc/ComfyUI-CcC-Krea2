@@ -1,0 +1,368 @@
+"""Core orchestrator engine for Krea2 CcC Edit."""
+
+import torch
+from typing import Tuple, Dict, Any, List
+from .reference_specs import ReferenceChain
+from .reference_slots import resolve_reference_slots_and_aliases
+from .krea2edit_geometry import resolve_krea2edit_geometry, process_image_and_mask_geometry
+from .conditioning import (
+    encode_krea2_qwen_context,
+    attach_reference_latents_to_conditioning,
+)
+from .identity_contract import (
+    build_grounded_negative_user_content,
+    build_grounded_positive_user_content,
+)
+from .patch import _conditioning_set_values
+
+
+def run_krea2_edit_orchestrator(
+    model: Any,
+    clip: Any,
+    vae: Any,
+    references: ReferenceChain,
+    target_latent: Dict[str, torch.Tensor],
+    positive_prompt: str,
+    negative_prompt: str,
+) -> Tuple[Any, Any, Any, Dict[str, torch.Tensor], str]:
+    """Execute the modular Krea 2 Edit orchestrator pipeline."""
+    # Step 1: Target latent geometry inspection
+    samples = target_latent["samples"]
+    if not isinstance(samples, torch.Tensor) or samples.ndim not in (4, 5):
+        raise ValueError(
+            f"Target latent samples must be a 4D or 5D tensor, got shape {getattr(samples, 'shape', None)}"
+        )
+
+    bs = samples.shape[0]
+    lh, lw = samples.shape[-2:]
+    target_h = lh * 8
+    target_w = lw * 8
+
+    # Step 2: Resolve current ordered Visual and Vision references.
+    resolved_refs, slot_warnings = resolve_reference_slots_and_aliases(references)
+    for i in range(len(resolved_refs) - 1):
+        if resolved_refs[i]["resolved_slot"] >= resolved_refs[i + 1]["resolved_slot"]:
+            raise ValueError(
+                f"[Krea2 CcC Edit] Resolved references out of slot order: slot {resolved_refs[i]['resolved_slot']} "
+                f"comes before slot {resolved_refs[i + 1]['resolved_slot']}."
+            )
+
+    # Step 3: Prompt text
+    pos_base = positive_prompt or ""
+    # Krea2 CcC Edit has no negative text prompt. The unconditional branch keeps
+    # only the appearance-image vision blocks; reference boosts are neutralized later.
+    del negative_prompt
+    neg_base = ""
+
+    # Step 4: Build Qwen vision image maps and reference specs
+    pos_qwen_images: List[torch.Tensor] = []
+    neg_qwen_images: List[torch.Tensor] = []
+    pos_qwen_image_map: List[Dict[str, Any]] = []
+    neg_qwen_image_map: List[Dict[str, Any]] = []
+
+    vae_ref_specs: List[Dict[str, Any]] = []
+    semantic_ref_specs: List[Dict[str, Any]] = []
+
+    for ref_item in resolved_refs:
+        spec = ref_item["spec"]
+        slot = ref_item["resolved_slot"]
+        ref_path = getattr(spec, "reference_path", spec.role.lower())
+        ref_role = spec.role.lower()
+        is_appearance = getattr(spec, "appearance_reference", True)
+
+        if ref_path == "edit":
+            if is_appearance:
+                if spec.prepared_image is None:
+                    raise ValueError("[Krea2 CcC Edit] Visual reference is missing its image.")
+                src_img = spec.prepared_image.original_image
+                src_h, src_w = src_img.shape[1], src_img.shape[2]
+                fit_mode = getattr(spec, "visual_reference_fit", getattr(spec, "visual_fit_mode", "auto"))
+                rope_position = str(
+                    getattr(spec, "rope_position", "inside:center:center") or "inside:center:center"
+                )
+                rope_parts = rope_position.split(":")
+                if len(rope_parts) >= 3:
+                    grid_horizontal, grid_vertical = rope_parts[1:3]
+                else:
+                    grid_horizontal, grid_vertical = "center", "center"
+                geom = resolve_krea2edit_geometry(
+                    src_h=src_h,
+                    src_w=src_w,
+                    tgt_h=target_h,
+                    tgt_w=target_w,
+                    fit_mode=fit_mode,
+                    grid_horizontal_position=grid_horizontal,
+                    grid_vertical_position=grid_vertical,
+                    resize_method=getattr(spec, "visual_resize_method", "bicubic"),
+                )
+
+                fit_img, _ = process_image_and_mask_geometry(
+                    image=src_img, mask=None, geom=geom
+                )
+                weight_map = getattr(spec, "attention_weight_map", None)
+                fitted_weights = None
+                if weight_map is not None:
+                    _, fitted_weights = process_image_and_mask_geometry(
+                        image=src_img, mask=weight_map, geom=geom
+                    )
+                encoded = vae.encode(fit_img) if vae is not None else None
+                lat_tokens = None
+                if encoded is not None:
+                    lat_tokens = (
+                        encoded["samples"]
+                        if isinstance(encoded, dict)
+                        else (encoded.sample() if hasattr(encoded, "sample") else encoded)
+                    )
+
+                vae_ref_specs.append(
+                    {
+                        "role": ref_role,
+                        "slot": slot,
+                        "latent_tokens": lat_tokens,
+                        "attention_weight_map": fitted_weights,
+                        "geom": geom,
+                        "spec": spec,
+                        "ref_item": ref_item,
+                    }
+                )
+
+            else:
+                semantic_ref_specs.append(
+                    {
+                        "role": ref_role,
+                        "slot": slot,
+                        "spec": spec,
+                        "ref_item": ref_item,
+                        "has_instruction": bool(getattr(spec, "vision_instruction", "").strip()),
+                    }
+                )
+
+            if not getattr(spec, "include_in_vision", True):
+                continue
+
+            if spec.prepared_image is None:
+                raise ValueError("[Krea2 CcC Edit] Qwen reference has no image.")
+            vis_img = spec.prepared_image.vision_image
+
+            pos_idx = len(pos_qwen_images) + 1
+            pos_qwen_images.append(vis_img)
+            pos_qwen_image_map.append(
+                {
+                    "role": ref_role,
+                    "slot": slot,
+                    "logical_reference_id": slot,
+                    "logical_role": ref_role,
+                    "logical_vision_slot": slot,
+                    "physical_qwen_image_index": pos_idx,
+                    "style_group_id": None,
+                    "crop_tile_index": None,
+                    "image": vis_img,
+                    "vision_visibility_map": getattr(spec, "vision_visibility_map", None),
+                    "spec": spec,
+                }
+            )
+
+            if is_appearance:
+                neg_idx = len(neg_qwen_images) + 1
+                neg_qwen_images.append(vis_img)
+                neg_qwen_image_map.append(
+                    {
+                        "role": ref_role,
+                        "slot": slot,
+                        "logical_reference_id": slot,
+                        "logical_role": ref_role,
+                        "logical_vision_slot": slot,
+                        "physical_qwen_image_index": neg_idx,
+                        "style_group_id": None,
+                        "crop_tile_index": None,
+                        "image": vis_img,
+                        "vision_visibility_map": getattr(spec, "vision_visibility_map", None),
+                        "spec": spec,
+                    }
+                )
+
+    # Format user content using the Krea2 CcC Edit grounded prompt contract.
+    user_content = build_grounded_positive_user_content(
+        resolved_references=resolved_refs,
+        user_prompt=pos_base,
+    )
+    neg_user_content = build_grounded_negative_user_content(
+        resolved_references=resolved_refs,
+        user_negative_prompt=neg_base,
+    )
+
+    # Step 5: Encode Qwen Contexts for positive and negative
+    pos_qwen_context = encode_krea2_qwen_context(
+        clip=clip,
+        prompt=user_content,
+        physical_images=pos_qwen_images,
+        physical_image_map=pos_qwen_image_map,
+        is_positive=True,
+    )
+
+    neg_qwen_context = encode_krea2_qwen_context(
+        clip=clip,
+        prompt=neg_user_content,
+        physical_images=neg_qwen_images,
+        physical_image_map=neg_qwen_image_map,
+        is_positive=False,
+    )
+
+    # Step 6: Attach visual reference latents to conditioning.
+    vae_latents_for_transport: List[torch.Tensor] = [
+        ref["latent_tokens"] for ref in vae_ref_specs if ref.get("latent_tokens") is not None
+    ]
+    patched_model = model
+    pos_conditioning = attach_reference_latents_to_conditioning(
+        pos_qwen_context.conditioning, vae_latents_for_transport
+    )
+    neg_conditioning = attach_reference_latents_to_conditioning(
+        neg_qwen_context.conditioning, vae_latents_for_transport
+    )
+
+    prepared_weight_maps = [
+        ref.get("attention_weight_map") for ref in vae_ref_specs
+        if ref.get("latent_tokens") is not None
+    ]
+    if any(weight is not None for weight in prepared_weight_maps):
+        pos_conditioning = _conditioning_set_values(
+            pos_conditioning, {"reference_attention_maps": prepared_weight_maps}
+        )
+        # Keep the grounded negative branch neutral: regional Boost maps
+        # belong only to positive target-to-reference attention.
+
+    # Step 7: Build edit_info report
+    info_lines = [
+        "=== Krea2 CcC Edit Pipeline Report ===",
+        "Reference Contract: Krea2 CcC Edit",
+        "Reference Transport: CONDITIONING reference_latents",
+        f"Positive Qwen Tokenizer Input: {user_content!r}",
+        f"Negative Qwen Tokenizer Input: {neg_user_content!r}",
+    ]
+
+    info_lines.extend(
+        [
+            f"Target Pixel Geometry: {target_w} x {target_h} (Target MP: {(target_h * target_w) / 1_000_000.0:.3f} MP)",
+            f"Target Latent Geometry: {lw} x {lh} (Batch Size: {bs})",
+            "",
+            "Conditioning Summary:",
+            f"  Positive Row Count Before Semantic Filtering: {pos_qwen_context.pos_rows_before}",
+            f"  Positive Row Count After Semantic Filtering: {pos_qwen_context.pos_rows_after}",
+            f"  Negative Row Count: {neg_qwen_context.neg_rows}",
+            f"  Positive Physical Qwen Image Count: {len(pos_qwen_images)}",
+            f"  Negative Physical Qwen Image Count: {len(neg_qwen_images)}",
+            f"  Token Stream Key: {pos_qwen_context.token_stream_key}",
+            "  Vision Mask Processing: key-attention exclusion (no zero/gray patch features)",
+            f"  Positive Vision Mask Blocked Patches: {pos_qwen_context.masked_vision_patches_blocked}",
+            f"  Positive Vision Mask Partial Patches: {pos_qwen_context.masked_vision_patches_partial}",
+            f"  Positive Vision Mask Tokens Removed: {pos_qwen_context.masked_vision_rows_removed}",
+            f"  Negative Vision Mask Tokens Removed: {neg_qwen_context.masked_vision_rows_removed}",
+            "",
+        ]
+    )
+
+    for ref in vae_ref_specs:
+        sp = ref["spec"]
+        ref_item = ref["ref_item"]
+        b_boost = getattr(sp, "attention_boost", 0.0)
+        aliases_str = ", ".join(ref_item.get("expanded_aliases", ()))
+        phys_range = ref_item.get("physical_qwen_range")
+        phys_idx = phys_range[0] if phys_range else None
+        span_str = (
+            str(pos_qwen_context.vision_row_spans[phys_idx - 1])
+            if phys_idx is not None and (phys_idx - 1) < len(pos_qwen_context.vision_row_spans)
+            else "N/A"
+        )
+        is_appearance = getattr(sp, "appearance_reference", True)
+
+        info_lines.extend(
+            [
+                f"Reference [Slot {ref['slot']} - {ref['role'].capitalize()}]:",
+                f"  Logical Vision Slot: {ref['slot']}",
+                f"  Physical Qwen Image Index: {phys_idx if phys_idx is not None else 'none'}",
+                f"  Actual Conditioning Row Span: {span_str}",
+                f"  VAE Reference Frame: {ref_item.get('vae_reference_frame') if is_appearance else 'none'}",
+                f"  Expanded Aliases: {aliases_str if aliases_str else 'none'}",
+            ]
+        )
+
+        geom = ref.get("geom")
+        if geom:
+            rope_position = getattr(sp, "rope_position", "none")
+            target_grid_w, target_grid_h = geom.target_grid_size
+            ref_grid_w, ref_grid_h = geom.vae_latent_grid_size
+            rope_y, rope_x = geom.centered_fractional_offset
+            if rope_position == "up":
+                rope_y = -float(ref_grid_h)
+            elif rope_position == "down":
+                rope_y = float(target_grid_h)
+            elif rope_position == "left":
+                rope_x = -float(ref_grid_w)
+            elif rope_position == "right":
+                rope_x = float(target_grid_w)
+            info_lines.extend(
+                [
+                    f"  Requested Visual Reference Fit: {geom.mode_requested}",
+                    f"  Resolved Visual Reference Fit: {geom.mode_resolved}",
+                    f"  Source Crop Rectangle: {geom.crop_rectangle}",
+                    f"  VAE Input Size: {geom.vae_input_pixel_size[0]} x {geom.vae_input_pixel_size[1]}",
+                    f"  VAE Latent Grid: {geom.vae_latent_grid_size[0]} x {geom.vae_latent_grid_size[1]}",
+                    f"  Target Grid: {geom.target_grid_size[0]} x {geom.target_grid_size[1]}",
+                    f"  Centered RoPE Offset: Y={geom.centered_fractional_offset[0]:.2f}, X={geom.centered_fractional_offset[1]:.2f}",
+                    f"  RoPE Position Override: {rope_position}",
+                    f"  Effective RoPE Offset: Y={rope_y:.2f}, X={rope_x:.2f}",
+                ]
+            )
+        info_lines.extend(
+            [
+                f"  Reference Attention Boost: {b_boost:.2f}",
+                f"  Has Attention Mask: {'yes' if ref.get('mask') is not None else 'no'}",
+            ]
+        )
+        info_lines.append("")
+
+    for sem in semantic_ref_specs:
+        sp = sem["spec"]
+        ref_item = sem["ref_item"]
+        aliases_str = ", ".join(ref_item.get("expanded_aliases", ()))
+        phys_idx = ref_item.get("physical_qwen_range", (1, 1))[0]
+        span_str = (
+            str(pos_qwen_context.vision_row_spans[phys_idx - 1])
+            if (phys_idx - 1) < len(pos_qwen_context.vision_row_spans)
+            else "N/A"
+        )
+
+        vision_mode = getattr(sp, "vision_reference_mode", "") or "semantic"
+        mode_label = vision_mode.capitalize()
+        original_rows = 0
+        if (phys_idx - 1) < len(pos_qwen_context.vision_row_spans):
+            row_start, row_end = pos_qwen_context.vision_row_spans[phys_idx - 1]
+            original_rows = row_end - row_start
+        retained_rows = 0 if vision_mode == "semantic" else original_rows
+        info_lines.extend(
+            [
+                f"{mode_label} Vision Reference [Slot {sem['slot']} - {sem['role'].capitalize()}]:",
+                f"  Logical Vision Slot: {sem['slot']}",
+                f"  Physical Qwen Image Index: {phys_idx}",
+                f"  Actual Conditioning Row Span: {span_str}",
+                f"  Original Vision Rows: {original_rows}",
+                f"  Retained Vision Rows: {retained_rows}",
+                f"  Removed Vision Rows: {max(0, original_rows - retained_rows)}",
+                f"  Expanded Aliases: {aliases_str if aliases_str else 'none'}",
+                f"  Vision Instruction Active: {'yes' if sem.get('has_instruction') else 'no'}",
+                "  Appearance Reference: no",
+                "  VAE Reference Frame: none",
+                "  Negative Conditioning Included: no",
+                "",
+            ]
+        )
+
+    all_warnings = list(slot_warnings) + pos_qwen_context.warnings + neg_qwen_context.warnings
+    if all_warnings:
+        info_lines.append("Warnings:")
+        for w in all_warnings:
+            info_lines.append(f"  - {w}")
+
+    edit_info = "\n".join(info_lines)
+
+    return patched_model, pos_conditioning, neg_conditioning, target_latent, edit_info

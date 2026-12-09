@@ -1,0 +1,122 @@
+"""Krea2 CcC Visual Reference node."""
+
+from typing import Optional, Tuple
+
+import torch
+
+from ..constants import NODE_CATEGORY
+from .edit_reference_types import VisualReferenceChain, VisualReferenceEntry
+
+
+REFERENCE_FIT = ("native", "crop", "contain", "fit")
+PLACEMENT_GRIDS = ("inside", "outside")
+GRID_HORIZONTAL = ("center", "left", "right")
+GRID_VERTICAL = ("center", "up", "down")
+
+
+class CcCKrea2VisualReference:
+    """Declare one ordered visual reference for Krea2 Edit."""
+
+    CATEGORY = NODE_CATEGORY
+    RETURN_TYPES = ("KREA2_REFERENCE_CHAIN",)
+    RETURN_NAMES = ("references",)
+    FUNCTION = "process"
+    DESCRIPTION = (
+        "Visual reference geometry: native keeps its original scale, crop selects a target-sized "
+        "window without resizing, contain scales proportionally inside target bounds, and fit "
+        "scales proportionally to cover the target then center-crops. Resizing uses bicubic "
+        "with antialiasing and /16 grid alignment. Placement is independent of VAE geometry."
+    )
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {
+            "required": {
+                "image": ("IMAGE",),
+                "boost": ("FLOAT", {"default": 0.0, "min": -10.0, "max": 10.0, "step": 0.1}),
+                "reference_fit": (REFERENCE_FIT, {"default": "native"}),
+                "placement_grid": (
+                    PLACEMENT_GRIDS,
+                    {
+                        "default": "inside",
+                        "tooltip": "RoPE placement grid. crop always forces inside.",
+                    },
+                ),
+                "grid_horizontal_position": (GRID_HORIZONTAL, {"default": "center"}),
+                "grid_vertical_position": (GRID_VERTICAL, {"default": "center"}),
+                "rope_mode": (("spatial", "collapsed"), {"default": "spatial"}),
+                "reference_stack": (("overlay", "stacked"), {"default": "overlay"}),
+                "rope_geometry": (("latent", "source"), {"default": "latent"}),
+                "semantic": (
+                    "BOOLEAN",
+                    {
+                        "default": True,
+                        "tooltip": "When enabled, this appearance reference is also sent to Qwen.",
+                    },
+                ),
+                "semantic_resize": (
+                    "BOOLEAN",
+                    {
+                        "default": True,
+                        "tooltip": "When enabled, Qwen input is downscaled only when it exceeds semantic_grounding_px. Never upscales.",
+                    },
+                ),
+                "semantic_grounding_px": (
+                    "INT",
+                    {"default": 768, "min": 32, "max": 4096, "step": 32},
+                ),
+                "prompt_annotation": (
+                    "STRING",
+                    {
+                        "multiline": True,
+                        "default": "",
+                        "tooltip": "Optional label describing this VAE/RoPE reference (scene, subject, etc.). Used for Image N grounding when this reference is visible to Qwen.",
+                    },
+                ),
+            },
+            "optional": {
+                "previous_references": ("KREA2_REFERENCE_CHAIN",),
+            },
+        }
+
+    def process(
+        self,
+        image: torch.Tensor,
+        boost: float = 0.0,
+        reference_fit: str = "native",
+        placement_grid: str = "inside",
+        grid_horizontal_position: str = "center",
+        grid_vertical_position: str = "center",
+        rope_mode: str = "spatial",
+        reference_stack: str = "overlay",
+        rope_geometry: str = "latent",
+        semantic: bool = True,
+        semantic_resize: bool = True,
+        semantic_grounding_px: int = 768,
+        prompt_annotation: str = "",
+        previous_references: Optional[VisualReferenceChain] = None,
+    ) -> Tuple[VisualReferenceChain]:
+        chain = previous_references if previous_references is not None else VisualReferenceChain()
+
+        semantic_enabled = bool(semantic)
+
+        from .rope_position import parse_rope_position
+        effective_grid = "inside" if reference_fit == "crop" else placement_grid
+        effective_geometry = "source" if reference_fit == "native" else rope_geometry
+        parse_rope_position(f"{effective_grid}:{grid_horizontal_position}:{grid_vertical_position}:{reference_stack}:{rope_mode}:{effective_geometry}")
+        entry = VisualReferenceEntry(
+            image=image,
+            boost=float(boost),
+            reference_fit=reference_fit,
+            placement_grid=effective_grid,
+            rope_mode=rope_mode,
+            reference_stack=reference_stack,
+            rope_geometry=effective_geometry,
+            grid_horizontal_position=grid_horizontal_position,
+            grid_vertical_position=grid_vertical_position,
+            semantic=semantic_enabled,
+            semantic_resize=bool(semantic_resize) if semantic_enabled else False,
+            semantic_grounding_px=int(semantic_grounding_px),
+            prompt_annotation=prompt_annotation.strip(),
+        )
+        return (chain.append(entry),)
