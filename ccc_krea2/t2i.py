@@ -5,10 +5,12 @@ import torch
 
 from .constants import NODE_CATEGORY, LOGGER_PREFIX, VISION_PAD_TOKEN
 from .krea_geometry import (
-    DEFAULT_KREA_PRESET_SIZE,
     GEOMETRY_POLICIES,
-    KREA_PRESET_SIZES,
-    preset_geometry,
+    KREA_ASPECT_RATIOS,
+    KREA_DEFAULT_ASPECT_RATIO,
+    KREA_DEFAULT_MEGAPIXELS,
+    KREA_MP_UNIT,
+    preset_mp_geometry,
     resolve_krea_geometry,
 )
 from .modular_nodes.edit_reference_types import VisionReferenceChain, VisionReferenceEntry
@@ -130,10 +132,8 @@ class CcCKrea2TextToImage:
                     ["preset", "fixed"],
                     {"default": "preset"},
                 ),
-                "preset_size": (
-                    KREA_PRESET_SIZES,
-                    {"default": DEFAULT_KREA_PRESET_SIZE},
-                ),
+                "aspect_ratio": (tuple(KREA_ASPECT_RATIOS), {"default": KREA_DEFAULT_ASPECT_RATIO}),
+                "megapixels": ("FLOAT", {"default": KREA_DEFAULT_MEGAPIXELS, "min": 1.0, "max": 4.0, "step": 0.01, "round": 0.01, "display": "slider"}),
                 "width": (
                     "INT",
                     {"default": 1024, "min": 16, "max": 16384, "step": 16},
@@ -161,7 +161,8 @@ class CcCKrea2TextToImage:
         clip: Any,
         prompt: str,
         dimensions: str = "preset",
-        preset_size: str = DEFAULT_KREA_PRESET_SIZE,
+        aspect_ratio: str = KREA_DEFAULT_ASPECT_RATIO,
+        megapixels: float = KREA_DEFAULT_MEGAPIXELS,
         width: int = 1024,
         height: int = 1024,
         geometry_policy: str = "preserve_aspect_krea_bounds",
@@ -182,8 +183,8 @@ class CcCKrea2TextToImage:
 
         # T2I target geometry uses the same shared Krea geometry library as Latent.
         if dimensions == "preset":
-            target_width, target_height = preset_geometry(preset_size)
-            dimensions_label = f"preset {preset_size}"
+            target_width, target_height = preset_mp_geometry(aspect_ratio, megapixels)
+            dimensions_label = f"preset {aspect_ratio}, requested {float(megapixels):.2f} MP"
         elif dimensions == "fixed":
             target_width, target_height = resolve_krea_geometry(
                 int(width),
@@ -241,6 +242,7 @@ class CcCKrea2TextToImage:
             f"Dimensions Mode: {dimensions}",
             f"Dimensions Source: {dimensions_label}",
             f"Resolved Resolution: {target_width} x {target_height}",
+            f"Effective MP: {(target_width * target_height) / KREA_MP_UNIT:.3f}",
             f"Target Latent Geometry: {target_width // 8} x {target_height // 8}",
             f"Geometry Policy: {geometry_policy if dimensions == 'fixed' else '<preset>'}",
             f"Batch Size: {batch_size}",

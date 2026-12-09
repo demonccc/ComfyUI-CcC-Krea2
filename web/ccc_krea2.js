@@ -13,23 +13,7 @@ const T2I_LEGACY_ASPECT_RATIOS = new Set([
     "1:1", "4:3", "3:4", "16:9", "9:16", "3:2", "2:3", "custom",
 ]);
 
-const T2I_KREA_PRESETS = [
-    ["1024 x 1024 | 1:1 | ~1.05 MP", 1024, 1024],
-    ["1216 x 832 | ~3:2 | ~1.01 MP", 1216, 832],
-    ["832 x 1216 | ~2:3 | ~1.01 MP", 832, 1216],
-    ["1536 x 1024 | 3:2 | ~1.57 MP", 1536, 1024],
-    ["1024 x 1536 | 2:3 | ~1.57 MP", 1024, 1536],
-    ["1536 x 1152 | 4:3 | ~1.77 MP", 1536, 1152],
-    ["1152 x 1536 | 3:4 | ~1.77 MP", 1152, 1536],
-    ["2048 x 1536 | 4:3 | ~3.15 MP", 2048, 1536],
-    ["1536 x 2048 | 3:4 | ~3.15 MP", 1536, 2048],
-    ["2048 x 1152 | 16:9 | ~2.36 MP", 2048, 1152],
-    ["1152 x 2048 | 9:16 | ~2.36 MP", 1152, 2048],
-    ["2048 x 2048 | 1:1 | ~4.19 MP", 2048, 2048],
-];
-
-
-// Latent-only aspect/MP preset. T2I retains its existing curated presets.
+// Shared aspect/MP canvas preset for Latent and T2I.
 const LATENT_ASPECT_RATIOS = {
     "1:1": [1, 1], "4:3": [4, 3], "3:4": [3, 4],
     "3:2": [3, 2], "2:3": [2, 3], "16:9": [16, 9], "9:16": [9, 16],
@@ -111,120 +95,65 @@ function scheduleWidgetRefresh(node, refresh) {
     };
 }
 
-function t2iPresetDimensions(label) {
-    const match = String(label ?? "").match(/^(\d+)\s*x\s*(\d+)/i);
-    if (!match) return null;
-    const width = Number(match[1]);
-    const height = Number(match[2]);
-    if (!Number.isFinite(width) || !Number.isFinite(height)) return null;
-    return [width, height];
-}
-
 function normalizeT2ICurrentWidgets(node) {
-    const find = (name) => node.widgets?.find((w) => w.name === name);
-    const dimensions = find("dimensions");
-    const preset = find("preset_size");
-    const width = find("width");
-    const height = find("height");
-    const policy = find("geometry_policy");
-    const batch = find("batch_size");
-
-    if (dimensions && !["preset", "fixed"].includes(String(dimensions.value ?? ""))) {
-        dimensions.value = "preset";
-    }
-
-    const mode = String(dimensions?.value ?? "preset");
-    if (mode === "preset") {
-        const resolved = t2iPresetDimensions(preset?.value);
-        if (resolved) {
-            if (width) width.value = resolved[0];
-            if (height) height.value = resolved[1];
-        } else {
-            if (preset) preset.value = T2I_KREA_PRESETS[0][0];
-            if (width) width.value = T2I_KREA_PRESETS[0][1];
-            if (height) height.value = T2I_KREA_PRESETS[0][2];
-        }
-    } else {
-        if (width && (!Number.isFinite(Number(width.value)) || Number(width.value) < 16)) {
-            width.value = 1024;
-        }
-        if (height && (!Number.isFinite(Number(height.value)) || Number(height.value) < 16)) {
-            height.value = 1024;
-        }
-    }
-
-    if (policy && !["nearest_krea_aspect", "preserve_aspect_krea_bounds"].includes(String(policy.value ?? ""))) {
+    const find = name => node.widgets?.find(w => w.name === name);
+    const mode = find("dimensions"), aspect = find("aspect_ratio"), mp = find("megapixels");
+    const batch = find("batch_size"), policy = find("geometry_policy");
+    if (mode && !["preset", "fixed"].includes(mode.value)) mode.value = "preset";
+    if (aspect && !LATENT_ASPECT_RATIOS[aspect.value]) aspect.value = "1:1";
+    if (mp && !Number.isFinite(Number(mp.value))) mp.value = 1;
+    if (policy && !["nearest_krea_aspect", "preserve_aspect_krea_bounds"].includes(policy.value))
         policy.value = "preserve_aspect_krea_bounds";
-    }
-
-    const batchValue = Number(batch?.value);
-    if (batch && (!Number.isFinite(batchValue) || batchValue < 1 || batchValue > 64)) {
+    if (batch && (!Number.isFinite(Number(batch.value)) || Number(batch.value) < 1 || Number(batch.value) > 64))
         batch.value = 1;
-    }
 }
-
 function legacyT2IRatio(values) {
     const aspect = String(values?.[1] ?? "");
     if (!T2I_LEGACY_ASPECT_RATIOS.has(aspect)) return null;
     if (aspect !== "custom") {
-        const [w, h] = aspect.split(":").map(Number);
-        return w > 0 && h > 0 ? w / h : null;
+        const [a, b] = aspect.split(":").map(Number);
+        return a > 0 && b > 0 ? a / b : null;
     }
-
-    // Old schemas:
-    // v1: prompt, aspect, MP, batch, custom_w, custom_h, negative
-    // v2: prompt, aspect, MP, batch, seed_mode, seed, detail, vision, custom_w, custom_h, negative
-    const customIndex = values.length >= 11 ? 8 : 4;
-    const w = Number(values[customIndex]);
-    const h = Number(values[customIndex + 1]);
-    return w > 0 && h > 0 ? w / h : 1.0;
+    const index = values.length >= 11 ? 8 : 4;
+    const w = Number(values[index]), h = Number(values[index + 1]);
+    return w > 0 && h > 0 ? w / h : 1;
 }
-
-function nearestT2IKreaPreset(values) {
-    const ratio = legacyT2IRatio(values) ?? 1.0;
-    const megapixels = Math.max(0.01, Number(values?.[2]) || 1.0);
-
-    return T2I_KREA_PRESETS.reduce((best, candidate) => {
-        const [, w, h] = candidate;
-        const candidateRatio = w / h;
-        const ratioError = Math.abs((candidateRatio / ratio) - 1.0);
-        const mpError = Math.abs(((w * h) / 1_000_000) - megapixels);
-        const score = [ratioError, mpError];
-
-        if (!best) return { candidate, score };
-        if (score[0] < best.score[0]) return { candidate, score };
-        if (score[0] === best.score[0] && score[1] < best.score[1]) {
-            return { candidate, score };
-        }
-        return best;
-    }, null)?.candidate ?? T2I_KREA_PRESETS[0];
-}
-
 function migrateLegacyT2IWidgets(node, values) {
-    if (!Array.isArray(values) || !T2I_LEGACY_ASPECT_RATIOS.has(String(values[1] ?? ""))) {
-        return false;
-    }
-
-    const [presetLabel, presetWidth, presetHeight] = nearestT2IKreaPreset(values);
-    const batchSize = Math.min(64, Math.max(1, Number(values[3]) || 1));
-    const negativeIndex = values.length >= 11 ? 10 : 6;
-    const negativePrompt = String(values[negativeIndex] ?? "");
-
+    if (!Array.isArray(values) || !T2I_LEGACY_ASPECT_RATIOS.has(String(values[1] ?? ""))) return false;
+    const ratio = legacyT2IRatio(values) ?? 1;
+    const aspect = Object.keys(LATENT_ASPECT_RATIOS).reduce((best, candidate) => {
+        const [w, h] = LATENT_ASPECT_RATIOS[candidate];
+        const [bw, bh] = LATENT_ASPECT_RATIOS[best];
+        return Math.abs(Math.log((w / h) / ratio)) < Math.abs(Math.log((bw / bh) / ratio)) ? candidate : best;
+    }, "1:1");
+    const [lo, hi] = latentPresetBounds(aspect);
+    const mp = Math.max(lo, Math.min(hi, (Number(values[2]) || 1) * (1000000 / LATENT_MP_UNIT)));
     const assign = (name, value) => {
-        const widget = node.widgets?.find((w) => w.name === name);
+        const widget = node.widgets?.find(w => w.name === name);
         if (widget) widget.value = value;
     };
-
     assign("dimensions", "preset");
-    assign("preset_size", presetLabel);
-    assign("width", presetWidth);
-    assign("height", presetHeight);
+    assign("aspect_ratio", aspect);
+    assign("megapixels", mp);
     assign("geometry_policy", "preserve_aspect_krea_bounds");
-    assign("batch_size", batchSize);
-    assign("negative_prompt", negativePrompt);
-
+    assign("batch_size", Math.max(1, Math.min(64, Number(values[3]) || 1)));
+    const negativeIndex = values.length >= 11 ? 10 : 6;
+    assign("negative_prompt", String(values[negativeIndex] ?? ""));
     node.setDirtyCanvas?.(true, true);
     return true;
+}
+function migrateT2IPresetLabel(info, node) {
+    if (!Array.isArray(info?.widgets_values)) return;
+    const index = node.widgets?.findIndex(w => w.name === "aspect_ratio") ?? -1;
+    if (index < 0) return;
+    const old = info.widgets_values[index];
+    const dims = String(old ?? "").match(/^(\d+) x (\d+)/);
+    if (!dims) return;
+    const aspect = String(old).match(/\|\s*([0-9]+:[0-9]+)/)?.[1] ?? "1:1";
+    const chosen = LATENT_ASPECT_RATIOS[aspect] ? aspect : "1:1";
+    const [lo, hi] = latentPresetBounds(chosen);
+    const mp = Math.max(lo, Math.min(hi, Number(dims[1]) * Number(dims[2]) / LATENT_MP_UNIT));
+    info.widgets_values.splice(index, 1, chosen, mp);
 }
 
 function setupLoraDisabledState(node, attempts = 0) {
@@ -455,54 +384,58 @@ app.registerExtension({
         }
 
         if (node.comfyClass === "CcCKrea2TextToImage") {
-            const dimensionsWidget = node.widgets?.find((w) => w.name === "dimensions");
-            const presetWidget = node.widgets?.find((w) => w.name === "preset_size");
+            const find = name => node.widgets?.find(w => w.name === name);
+            const dimensionsWidget = find("dimensions");
+            const aspectWidget = find("aspect_ratio");
+            const mpWidget = find("megapixels");
+            const resolutionWidget = node.addWidget?.(
+                "text", "Preset resolution", "1024 x 1024", () => {}, { serialize: false }
+            );
+            if (resolutionWidget) resolutionWidget.disabled = true;
 
             const updateDimensionsState = () => {
                 normalizeT2ICurrentWidgets(node);
                 const mode = dimensionsWidget?.value ?? "preset";
-                setWidgetDisabled(node, "preset_size", mode !== "preset");
+                setWidgetDisabled(node, "aspect_ratio", mode !== "preset");
+                setWidgetDisabled(node, "megapixels", mode !== "preset");
                 setWidgetDisabled(node, "width", mode !== "fixed");
                 setWidgetDisabled(node, "height", mode !== "fixed");
                 setWidgetDisabled(node, "geometry_policy", mode !== "fixed");
+                if (aspectWidget && mpWidget) {
+                    const [low, high] = latentPresetBounds(aspectWidget.value);
+                    const min = Math.ceil((low - 1e-9) * 100) / 100;
+                    const max = Math.floor((high + 1e-9) * 100) / 100;
+                    mpWidget.options ??= {};
+                    mpWidget.options.min = min;
+                    mpWidget.options.max = max;
+                    mpWidget.value = Math.max(min, Math.min(max, Number(mpWidget.value) || min));
+                    const [w, h] = latentPresetDimensions(aspectWidget.value, mpWidget.value);
+                    if (resolutionWidget) resolutionWidget.value = `${w} x ${h} (${(w * h / LATENT_MP_UNIT).toFixed(2)} MP)`;
+                }
                 node.setDirtyCanvas?.(true, true);
             };
 
-            for (const widget of [dimensionsWidget, presetWidget]) {
+            for (const widget of [dimensionsWidget, aspectWidget, mpWidget]) {
                 if (!widget) continue;
                 const originalCallback = widget.callback;
-                widget.callback = function () {
-                    const result = originalCallback?.apply(this, arguments);
+                widget.callback = function (...args) {
+                    const result = originalCallback?.apply(this, args);
                     updateDimensionsState();
                     return result;
                 };
             }
 
-            // Workflows saved before the shared Krea geometry refactor used:
-            // prompt + aspect_ratio + megapixels + ...
-            // Migrate raw legacy values when available, then always normalize
-            // the current schema because ComfyUI validates disabled widgets too.
             const originalConfigure = node.onConfigure;
-            node.onConfigure = function (info) {
+            node.onConfigure = function (info, ...rest) {
                 const legacyValues = Array.isArray(info?.widgets_values)
-                    ? [...info.widgets_values]
-                    : null;
-                const result = originalConfigure?.apply(this, arguments);
+                    ? [...info.widgets_values] : null;
+                migrateT2IPresetLabel(info, node);
+                const result = originalConfigure?.call(this, info, ...rest);
                 if (legacyValues) migrateLegacyT2IWidgets(node, legacyValues);
-                normalizeT2ICurrentWidgets(node);
                 updateDimensionsState();
                 return result;
             };
-
-            scheduleWidgetRefresh(node, () => {
-                const currentMode = String(dimensionsWidget?.value ?? "");
-                if (!["preset", "fixed"].includes(currentMode)) {
-                    const syntheticLegacy = node.widgets?.map((w) => w.value) ?? [];
-                    migrateLegacyT2IWidgets(node, syntheticLegacy);
-                }
-                normalizeT2ICurrentWidgets(node);
-                updateDimensionsState();
-            });
+            scheduleWidgetRefresh(node, updateDimensionsState);
         }
 
         if (node.comfyClass === "CcCKrea2Latent") {
