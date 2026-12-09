@@ -28,6 +28,44 @@ const T2I_KREA_PRESETS = [
     ["2048 x 2048 | 1:1 | ~4.19 MP", 2048, 2048],
 ];
 
+
+// Latent-only aspect/MP preset. T2I retains its existing curated presets.
+const LATENT_ASPECT_RATIOS = {
+    "1:1": [1, 1], "4:3": [4, 3], "3:4": [3, 4],
+    "3:2": [3, 2], "2:3": [2, 3], "16:9": [16, 9], "9:16": [9, 16],
+};
+const LATENT_MP_UNIT = 1024 * 1024;
+function latentPresetBounds(ratio) {
+    const [a, b] = LATENT_ASPECT_RATIOS[ratio] ?? LATENT_ASPECT_RATIOS["1:1"];
+    const spread = Math.max(a / b, b / a);
+    return [spread, 4 / spread];
+}
+function latentPresetDimensions(ratio, mp) {
+    const [a, b] = LATENT_ASPECT_RATIOS[ratio] ?? LATENT_ASPECT_RATIOS["1:1"];
+    const [lower, upper] = latentPresetBounds(ratio);
+    const area = Math.max(lower, Math.min(upper, Number(mp) || lower)) * LATENT_MP_UNIT;
+    const w = Math.max(1024, Math.min(2048, Math.round(Math.sqrt(area * a / b) / 16) * 16));
+    const h = Math.max(1024, Math.min(2048, Math.round(Math.sqrt(area * b / a) / 16) * 16));
+    return [w, h];
+}
+function migrateLegacyLatentPreset(info, node) {
+    const values = info?.widgets_values;
+    if (!Array.isArray(values)) return;
+    const index = node.widgets?.findIndex(w => w.name === "aspect_ratio") ?? -1;
+    if (index < 0) return;
+    const legacy = values[index];
+    if (typeof legacy !== "string" || !/^\\d+ x \\d+/.test(legacy)) return;
+    const dims = legacy.match(/^(\\d+) x (\\d+)/);
+    const ratio = legacy.match(/\\|\\s*([0-9]+:[0-9]+)/)?.[1] ?? "1:1";
+    const chosen = LATENT_ASPECT_RATIOS[ratio] ? ratio : "1:1";
+    const width = Number(dims?.[1]) || 1024;
+    const height = Number(dims?.[2]) || 1024;
+    const [lower, upper] = latentPresetBounds(chosen);
+    const mp = Math.max(lower, Math.min(upper, width * height / LATENT_MP_UNIT));
+    // Old schema has one preset_size widget. New schema has aspect_ratio + megapixels.
+    values.splice(index, 1, chosen, mp);
+}
+
 // The Python nodes expose only Visual and Semantic. Saved workflows can carry
 // obsolete combo choices, so constrain both the values and the current selection.
 function normalizeVisionMode(widget) {
@@ -470,17 +508,41 @@ app.registerExtension({
         if (node.comfyClass === "CcCKrea2Latent") {
             const dimensionsWidget = node.widgets?.find((w) => w.name === "dimensions");
             const contentWidget = node.widgets?.find((w) => w.name === "content");
+            const aspectWidget = node.widgets?.find((w) => w.name === "aspect_ratio");
+            const mpWidget = node.widgets?.find((w) => w.name === "megapixels");
             const contentFitWidget = node.widgets?.find((w) => w.name === "content_fit");
             const visionEnableWidget = node.widgets?.find((w) => w.name === "latent_vision_enable");
 
             const setDisabled = (name, disabled) => setWidgetDisabled(node, name, disabled);
 
+            // Display the actual aligned resolution without adding a Python input.
+            const resolutionWidget = node.addWidget?.(
+                "text", "Preset resolution", "1024 x 1024", () => {}, { serialize: false }
+            );
+            if (resolutionWidget) resolutionWidget.disabled = true;
+
             const updateDimensionsState = () => {
                 const mode = dimensionsWidget?.value ?? "preset";
                 setDisabled("width", mode !== "fixed");
                 setDisabled("height", mode !== "fixed");
-                setDisabled("preset_size", mode !== "preset");
+                setDisabled("aspect_ratio", mode !== "preset");
+                setDisabled("megapixels", mode !== "preset");
                 setDisabled("geometry_policy", mode === "preset");
+                if (aspectWidget && mpWidget) {
+                    if (!LATENT_ASPECT_RATIOS[aspectWidget.value]) aspectWidget.value = "1:1";
+                    const [low, high] = latentPresetBounds(aspectWidget.value);
+                    // Round the UI endpoints inward; Python always enforces exact bounds.
+                    const min = Math.ceil((low - 1e-9) * 100) / 100;
+                    const max = Math.floor((high + 1e-9) * 100) / 100;
+                    mpWidget.options ??= {};
+                    mpWidget.options.min = min;
+                    mpWidget.options.max = max;
+                    mpWidget.value = Math.max(min, Math.min(max, Number(mpWidget.value) || min));
+                    const [w, h] = latentPresetDimensions(aspectWidget.value, mpWidget.value);
+                    if (resolutionWidget) resolutionWidget.value = `${w} x ${h} (${(w * h / LATENT_MP_UNIT).toFixed(2)} MP)`;
+                }
+                if (resolutionWidget) resolutionWidget.disabled = true;
+                node.setDirtyCanvas?.(true, true);
             };
 
             const updateContentState = () => {
@@ -514,6 +576,8 @@ app.registerExtension({
 
             for (const [widget, callback] of [
                 [dimensionsWidget, updateDimensionsState],
+                [aspectWidget, updateDimensionsState],
+                [mpWidget, updateDimensionsState],
                 [contentWidget, () => { updateContentState(); updateVisionState(); }],
                 [contentFitWidget, updateContentState],
                 [visionEnableWidget, updateVisionState],
@@ -529,8 +593,9 @@ app.registerExtension({
             }
 
             const originalConfigure = node.onConfigure;
-            node.onConfigure = function (...args) {
-                const result = originalConfigure?.apply(this, args);
+            node.onConfigure = function (info, ...rest) {
+                migrateLegacyLatentPreset(info, node);
+                const result = originalConfigure?.call(this, info, ...rest);
                 updateDimensionsState();
                 updateContentState();
                 updateVisionState();

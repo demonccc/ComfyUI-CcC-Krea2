@@ -1,5 +1,6 @@
 """Shared Krea/Krea2 pixel geometry presets and resolution helpers."""
 
+import math
 from typing import Tuple
 
 
@@ -8,6 +9,18 @@ GEOMETRY_POLICIES = ("nearest_krea_aspect", "preserve_aspect_krea_bounds")
 KREA_MIN_SIDE = 1024
 KREA_MAX_SIDE = 2048
 KREA_ALIGNMENT = 16
+KREA_MP_UNIT = 1024 * 1024
+KREA_ASPECT_RATIOS = {
+    "1:1": (1, 1),
+    "4:3": (4, 3),
+    "3:4": (3, 4),
+    "3:2": (3, 2),
+    "2:3": (2, 3),
+    "16:9": (16, 9),
+    "9:16": (9, 16),
+}
+KREA_DEFAULT_ASPECT_RATIO = "1:1"
+KREA_DEFAULT_MEGAPIXELS = 1.0
 
 KREA_PRESET_GEOMETRIES = {
     "1024 x 1024 | 1:1 | ~1.05 MP": (1024, 1024),
@@ -48,6 +61,37 @@ def preset_geometry(preset_size: str) -> Tuple[int, int]:
             f"[Krea2 CcC] Invalid Krea preset size '{preset_size}'. "
             f"Expected one of: {', '.join(KREA_PRESET_SIZES)}."
         ) from exc
+
+
+def preset_mp_limits(aspect_ratio: str) -> Tuple[float, float]:
+    """Return feasible MP bounds (1024² units) for a Krea aspect ratio."""
+    if aspect_ratio not in KREA_ASPECT_RATIOS:
+        raise ValueError(f"[Krea2 CcC] Unsupported aspect ratio: {aspect_ratio!r}.")
+    a, b = KREA_ASPECT_RATIOS[aspect_ratio]
+    ratio = a / b
+    limit_ratio = max(ratio, 1.0 / ratio)
+    return (KREA_MIN_SIDE * KREA_MIN_SIDE * limit_ratio / KREA_MP_UNIT,
+            KREA_MAX_SIDE * KREA_MAX_SIDE / limit_ratio / KREA_MP_UNIT)
+
+
+def preset_mp_geometry(aspect_ratio: str, megapixels: float) -> Tuple[int, int]:
+    """Generate /16-aligned geometry; clamp MP to the supported per-side bounds.
+
+    MP is measured in multiples of 1024² pixels, so 2048² is exactly 4 MP.
+    """
+    minimum, maximum = preset_mp_limits(aspect_ratio)
+    requested = float(megapixels)
+    if not math.isfinite(requested):
+        raise ValueError("[Krea2 CcC] Megapixels must be finite.")
+    requested = max(minimum, min(maximum, requested))
+    a, b = KREA_ASPECT_RATIOS[aspect_ratio]
+    ratio = a / b
+    pixels = requested * KREA_MP_UNIT
+    width = math.sqrt(pixels * ratio)
+    height = math.sqrt(pixels / ratio)
+    target_w = max(KREA_MIN_SIDE, min(KREA_MAX_SIDE, align_dimension(width)))
+    target_h = max(KREA_MIN_SIDE, min(KREA_MAX_SIDE, align_dimension(height)))
+    return target_w, target_h
 
 
 def nearest_krea_geometry(width: int, height: int) -> Tuple[int, int]:

@@ -188,3 +188,15 @@ def test_empty_target_latent_ignores_enabled_vision_from_stale_widget():
     assert latent["ccc_krea2_latent_semantic"]["enabled"] is False
     assert latent["ccc_krea2_latent_semantic"]["image"] is None
     assert "Latent Vision: disabled" in report
+
+
+
+def test_latent_preset_by_aspect_and_mp():
+    from ccc_krea2.modular_nodes.latent_node import CcCKrea2Latent
+
+    latent, report, preview = CcCKrea2Latent().process(
+        vae=None, dimensions="preset", aspect_ratio="16:9", megapixels=4.0, content="empty"
+    )
+    assert latent["samples"].shape == (1, 16, 144, 256)
+    assert preview.shape == (1, 1152, 2048, 3)
+    assert "Preset Effective MP: 2.250" in report
