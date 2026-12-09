@@ -24,10 +24,10 @@ def _prepare(image, mask=None, fill="edge", **outpaint):
 
 @pytest.mark.parametrize("height,width,target", [
     (1024, 1536, (1536, 1024)),
-    (1500, 1000, (1008, 1504)),
-    (1280, 720, (720, 1280)),
-    (400, 800, (800, 512)),
-    (512, 512, (512, 512)),
+    (1500, 1000, (1024, 1504)),
+    (1280, 720, (1024, 1280)),
+    (400, 800, (1024, 1024)),
+    (512, 512, (1024, 1024)),
 ])
 def test_automatic_padding_is_minimal_and_preserves_source(height, width, target):
     image = _image(height, width)
@@ -67,7 +67,7 @@ def test_automatic_crop_uses_mask_near_source_edge():
     mask[:, 100:200, 2020:2079] = 1
     context, prepared, generated = _prepare(image, mask)
     assert context["mode"] == "crop"
-    assert prepared.shape == (1, 992, 2048, 3)
+    assert prepared.shape == (1, 1024, 2048, 3)
     assert context["transform"]["crop_x"] == 32
     assert generated.sum() == mask.sum()
     restored = restore_paint_geometry(prepared, context)
@@ -109,7 +109,7 @@ def test_crop_errors_when_mask_cannot_fit_aligned_dimension():
     image = _image(2080, 1000)
     mask = torch.zeros((1, 2080, 1000))
     mask[:, 0:50, :] = 1
-    with pytest.raises(ValueError, match="Available aligned crop: 992 x 2048"):
+    with pytest.raises(ValueError, match="Available aligned crop: 1000 x 2048"):
         _prepare(image, mask)
 
 
@@ -119,8 +119,8 @@ def test_crop_of_narrow_oversized_image_uses_minimum_padding():
     mask[:, 1000:1400, 200:300] = 1
     context, prepared, _ = _prepare(image, mask)
     assert context["mode"] == "crop"
-    assert prepared.shape == (1, 2048, 512, 3)
-    assert context["transform"]["pad_left"] == 56
+    assert prepared.shape == (1, 2048, 1024, 3)
+    assert context["transform"]["pad_left"] == 312
     torch.testing.assert_close(restore_paint_geometry(prepared, context), image)
 
 

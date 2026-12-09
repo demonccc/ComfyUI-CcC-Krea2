@@ -2,6 +2,9 @@
 
 from ccc_krea2.krea_geometry import (
     DEFAULT_KREA_PRESET_SIZE,
+    KREA_MIN_SIDE,
+    KREA_MAX_SIDE,
+    KREA_ALIGNMENT,
     KREA_PRESET_GEOMETRIES,
     KREA_PRESET_SIZES,
     preset_geometry,
@@ -30,3 +33,11 @@ def test_shared_krea_preset_resolution():
 def test_shared_krea_fixed_geometry_resolution():
     assert resolve_krea_geometry(1328, 752, "preserve_aspect_krea_bounds") == (1808, 1024)
     assert resolve_krea_geometry(1328, 752, "nearest_krea_aspect") == (2048, 1152)
+
+
+def test_shared_preset_sides_respect_krea_limits():
+    assert (KREA_MIN_SIDE, KREA_MAX_SIDE, KREA_ALIGNMENT) == (1024, 2048, 16)
+    for width, height in KREA_PRESET_GEOMETRIES.values():
+        assert KREA_MIN_SIDE <= width <= KREA_MAX_SIDE
+        assert KREA_MIN_SIDE <= height <= KREA_MAX_SIDE
+        assert width % KREA_ALIGNMENT == height % KREA_ALIGNMENT == 0

@@ -5,13 +5,12 @@ from typing import Tuple
 
 GEOMETRY_POLICIES = ("nearest_krea_aspect", "preserve_aspect_krea_bounds")
 
-KREA_MIN_DIMENSION = 1024
-KREA_MAX_DIMENSION = 2048
+KREA_MIN_SIDE = 1024
+KREA_MAX_SIDE = 2048
+KREA_ALIGNMENT = 16
 
 KREA_PRESET_GEOMETRIES = {
     "1024 x 1024 | 1:1 | ~1.05 MP": (1024, 1024),
-    "1216 x 832 | ~3:2 | ~1.01 MP": (1216, 832),
-    "832 x 1216 | ~2:3 | ~1.01 MP": (832, 1216),
     "1536 x 1024 | 3:2 | ~1.57 MP": (1536, 1024),
     "1024 x 1536 | 2:3 | ~1.57 MP": (1024, 1536),
     "1536 x 1152 | 4:3 | ~1.77 MP": (1536, 1152),
@@ -29,7 +28,7 @@ DEFAULT_KREA_PRESET_SIZE = "1024 x 1024 | 1:1 | ~1.05 MP"
 
 def align_dimension(value: float) -> int:
     """Align a pixel dimension to Krea's /16 pixel grid."""
-    return max(16, int(round(float(value) / 16.0)) * 16)
+    return max(KREA_ALIGNMENT, int(round(float(value) / float(KREA_ALIGNMENT))) * KREA_ALIGNMENT)
 
 
 def align_geometry(width: float, height: float) -> Tuple[int, int]:
@@ -40,7 +39,10 @@ def align_geometry(width: float, height: float) -> Tuple[int, int]:
 def preset_geometry(preset_size: str) -> Tuple[int, int]:
     """Resolve a curated Krea preset label into pixel width and height."""
     try:
-        return KREA_PRESET_GEOMETRIES[preset_size]
+        width, height = KREA_PRESET_GEOMETRIES[preset_size]
+        if not (KREA_MIN_SIDE <= width <= KREA_MAX_SIDE and KREA_MIN_SIDE <= height <= KREA_MAX_SIDE):
+            raise ValueError(f"[Krea2 CcC] Preset dimensions must be within {KREA_MIN_SIDE}..{KREA_MAX_SIDE} px per side.")
+        return width, height
     except KeyError as exc:
         raise ValueError(
             f"[Krea2 CcC] Invalid Krea preset size '{preset_size}'. "
@@ -74,25 +76,25 @@ def preserve_aspect_krea_bounds(width: int, height: int) -> Tuple[int, int]:
         raise ValueError("[Krea2 CcC] Source geometry must be greater than zero.")
 
     lower_scale = max(
-        KREA_MIN_DIMENSION / float(width),
-        KREA_MIN_DIMENSION / float(height),
+        KREA_MIN_SIDE / float(width),
+        KREA_MIN_SIDE / float(height),
     )
     upper_scale = min(
-        KREA_MAX_DIMENSION / float(width),
-        KREA_MAX_DIMENSION / float(height),
+        KREA_MAX_SIDE / float(width),
+        KREA_MAX_SIDE / float(height),
     )
 
     if lower_scale > upper_scale:
         raise ValueError(
             "[Krea2 CcC] preserve_aspect_krea_bounds cannot fit this aspect ratio "
-            f"inside {KREA_MIN_DIMENSION}..{KREA_MAX_DIMENSION} px on both axes. "
+            f"inside {KREA_MIN_SIDE}..{KREA_MAX_SIDE} px on both axes. "
             "Use nearest_krea_aspect or choose another source geometry."
         )
 
     scale = min(max(1.0, lower_scale), upper_scale)
     target_w, target_h = align_geometry(width * scale, height * scale)
-    target_w = min(KREA_MAX_DIMENSION, max(KREA_MIN_DIMENSION, target_w))
-    target_h = min(KREA_MAX_DIMENSION, max(KREA_MIN_DIMENSION, target_h))
+    target_w = min(KREA_MAX_SIDE, max(KREA_MIN_SIDE, target_w))
+    target_h = min(KREA_MAX_SIDE, max(KREA_MIN_SIDE, target_h))
     return target_w, target_h
 
 
