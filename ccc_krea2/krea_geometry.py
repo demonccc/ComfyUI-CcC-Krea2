@@ -63,6 +63,25 @@ def preset_geometry(preset_size: str) -> Tuple[int, int]:
         ) from exc
 
 
+def resolve_krea_from_image_geometry(width: int, height: int) -> Tuple[int, int]:
+    """Fit source dimensions into Krea bounds with proportional downscaling.
+
+    If the longest side exceeds 2048, reduce both sides by the same factor.
+    Independently align each side to /16 and clamp to the 1024..2048 range.
+    Very wide/tall images may lose aspect accuracy when the short side is clamped.
+    """
+    width, height = int(width), int(height)
+    if width <= 0 or height <= 0:
+        raise ValueError("[Krea2 CcC] From Image dimensions must be greater than zero.")
+    scale = min(1.0, KREA_MAX_SIDE / float(max(width, height)))
+    target_w = align_dimension(width * scale)
+    target_h = align_dimension(height * scale)
+    return (
+        max(KREA_MIN_SIDE, min(KREA_MAX_SIDE, target_w)),
+        max(KREA_MIN_SIDE, min(KREA_MAX_SIDE, target_h)),
+    )
+
+
 def resolve_krea_fixed_dimension(value: int, name: str) -> int:
     """Validate an externally supplied Fixed dimension, then round to nearest /16.
 
