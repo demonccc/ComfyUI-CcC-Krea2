@@ -10,7 +10,7 @@ from ccc_krea2.t2i import (
     _encode_t2i_vision,
     _generate_t2i_vision_guidance,
 )
-from ccc_krea2.krea_geometry import DEFAULT_KREA_PRESET_SIZE, KREA_PRESET_SIZES
+from ccc_krea2.krea_geometry import KREA_ASPECT_RATIOS, KREA_DEFAULT_ASPECT_RATIO, KREA_DEFAULT_MEGAPIXELS
 from ccc_krea2.modular_nodes.vision_reference_node import CcCKrea2VisionReference
 from ccc_krea2.prompt_augmentation import PromptAugmentation
 
@@ -639,10 +639,10 @@ def test_t2i_uses_shared_krea_geometry_controls():
     required = CcCKrea2TextToImage.INPUT_TYPES()["required"]
     assert required["dimensions"][0] == ["preset", "fixed"]
     assert required["dimensions"][1]["default"] == "preset"
-    assert required["preset_size"][0] == KREA_PRESET_SIZES
-    assert required["preset_size"][1]["default"] == DEFAULT_KREA_PRESET_SIZE
-    assert "aspect_ratio" not in required
-    assert "megapixels" not in required
+    assert required["aspect_ratio"][0] == tuple(KREA_ASPECT_RATIOS)
+    assert required["aspect_ratio"][1]["default"] == KREA_DEFAULT_ASPECT_RATIO
+    assert required["megapixels"][1]["default"] == KREA_DEFAULT_MEGAPIXELS
+    assert "preset_size" not in required
     assert "custom_aspect_width" not in required
     assert "custom_aspect_height" not in required
 
@@ -659,7 +659,8 @@ def test_t2i_latent_contract_and_batch_size():
         clip=clip,
         prompt="Test prompt",
         dimensions="preset",
-        preset_size="2048 x 1152 | 16:9 | ~2.36 MP",
+        aspect_ratio="16:9",
+        megapixels=4.0,
         batch_size=batch_size,
     )
 
@@ -667,7 +668,7 @@ def test_t2i_latent_contract_and_batch_size():
     assert "samples" in latent
     samples = latent["samples"]
 
-    # 16 channels, downscale by 8 from the shared 2048x1152 Krea preset.
+    # 16 channels, downscale by 8 from the computed 2048x1152 aspect/MP preset.
     assert samples.shape[0] == batch_size
     assert samples.shape[1] == 16
     assert samples.shape[2] == 1152 // 8
@@ -717,3 +718,21 @@ def test_t2i_rejects_chat_role_only_guidance():
             entry=vision_chain.entries[0],
             target_prompt="A manga girl",
         )
+
+
+@pytest.mark.parametrize("aspect,requested,expected", [
+    ("1:1", 4.0, (2048, 2048)),
+    ("16:9", 4.0, (2048, 1152)),
+    ("9:16", 4.0, (1152, 2048)),
+    ("4:3", 4.0, (2048, 1536)),
+])
+def test_t2i_preset_caps_megapixels_by_aspect(aspect, requested, expected):
+    node = CcCKrea2TextToImage()
+    _, _, _, latent, report = node.process(
+        model=FakeModel(), clip=FakeCLIP(), prompt="Test",
+        dimensions="preset", aspect_ratio=aspect, megapixels=requested,
+    )
+    width, height = expected
+    assert latent["samples"].shape == (1, 16, height // 8, width // 8)
+    assert f"Resolved Resolution: {width} x {height}" in report
+    assert "Effective MP:" in report

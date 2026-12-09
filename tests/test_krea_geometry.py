@@ -27,8 +27,10 @@ def test_shared_krea_presets_are_the_node_source_of_truth():
     assert latent_required["aspect_ratio"][1]["default"] == KREA_DEFAULT_ASPECT_RATIO
     assert latent_required["megapixels"][1]["default"] == KREA_DEFAULT_MEGAPIXELS
     assert "preset_size" not in latent_required
-    assert t2i_required["preset_size"][0] == KREA_PRESET_SIZES
-    assert t2i_required["preset_size"][1]["default"] == DEFAULT_KREA_PRESET_SIZE
+    assert t2i_required["aspect_ratio"][0] == tuple(KREA_ASPECT_RATIOS)
+    assert t2i_required["aspect_ratio"][1]["default"] == KREA_DEFAULT_ASPECT_RATIO
+    assert t2i_required["megapixels"][1]["default"] == KREA_DEFAULT_MEGAPIXELS
+    assert "preset_size" not in t2i_required
 
 
 def test_shared_krea_preset_resolution():
