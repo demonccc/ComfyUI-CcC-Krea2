@@ -54,9 +54,9 @@ function migrateLegacyLatentPreset(info, node) {
     const index = node.widgets?.findIndex(w => w.name === "aspect_ratio") ?? -1;
     if (index < 0) return;
     const legacy = values[index];
-    if (typeof legacy !== "string" || !/^\\d+ x \\d+/.test(legacy)) return;
-    const dims = legacy.match(/^(\\d+) x (\\d+)/);
-    const ratio = legacy.match(/\\|\\s*([0-9]+:[0-9]+)/)?.[1] ?? "1:1";
+    if (typeof legacy !== "string" || !/^\d+ x \d+/.test(legacy)) return;
+    const dims = legacy.match(/^(\d+) x (\d+)/);
+    const ratio = legacy.match(/\|\s*([0-9]+:[0-9]+)/)?.[1] ?? "1:1";
     const chosen = LATENT_ASPECT_RATIOS[ratio] ? ratio : "1:1";
     const width = Number(dims?.[1]) || 1024;
     const height = Number(dims?.[2]) || 1024;
