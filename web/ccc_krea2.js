@@ -400,7 +400,7 @@ app.registerExtension({
                 setWidgetDisabled(node, "megapixels", mode !== "preset");
                 setWidgetDisabled(node, "width", mode !== "fixed");
                 setWidgetDisabled(node, "height", mode !== "fixed");
-                setWidgetDisabled(node, "geometry_policy", mode !== "fixed");
+                setWidgetDisabled(node, "geometry_policy", true);
                 if (aspectWidget && mpWidget) {
                     const [low, high] = latentPresetBounds(aspectWidget.value);
                     const min = Math.ceil((low - 1e-9) * 100) / 100;
@@ -460,7 +460,7 @@ app.registerExtension({
                 setDisabled("height", mode !== "fixed");
                 setDisabled("aspect_ratio", mode !== "preset");
                 setDisabled("megapixels", mode !== "preset");
-                setDisabled("geometry_policy", mode === "preset");
+                setDisabled("geometry_policy", mode !== "from_image");
                 if (aspectWidget && mpWidget) {
                     if (!LATENT_ASPECT_RATIOS[aspectWidget.value]) aspectWidget.value = "1:1";
                     const [low, high] = latentPresetBounds(aspectWidget.value);
