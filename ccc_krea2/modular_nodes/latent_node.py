@@ -7,10 +7,11 @@ import torch
 from ..constants import NODE_CATEGORY
 from ..geometry import resize_tensor
 from ..krea_geometry import (
-    DEFAULT_KREA_PRESET_SIZE,
     GEOMETRY_POLICIES,
-    KREA_PRESET_SIZES,
-    preset_geometry,
+    KREA_ASPECT_RATIOS,
+    KREA_DEFAULT_ASPECT_RATIO,
+    KREA_DEFAULT_MEGAPIXELS,
+    preset_mp_geometry,
     resolve_krea_geometry,
 )
 from ..target_latent import get_image_dims, normalize_vae_output
@@ -27,12 +28,13 @@ def _resolve_dimensions(
     dimensions_image: Optional[torch.Tensor],
     width: int,
     height: int,
-    preset_size: str,
+    aspect_ratio: str,
+    megapixels: float,
     geometry_policy: str,
 ) -> Tuple[int, int, str]:
     if dimensions == "preset":
-        target_w, target_h = preset_geometry(preset_size)
-        return target_w, target_h, f"preset {preset_size}"
+        target_w, target_h = preset_mp_geometry(aspect_ratio, megapixels)
+        return target_w, target_h, f"preset {aspect_ratio}, requested {megapixels:.2f} MP"
 
     if dimensions == "from_image":
         if dimensions_image is None:
@@ -186,7 +188,7 @@ class CcCKrea2Latent:
     FUNCTION = "process"
     DESCRIPTION = (
         "Builds the Krea2 Edit target latent. Dimensions can come from an image, fixed width/height, or a "
-        "curated Krea-size preset. Fixed and image-derived dimensions resolve through a Krea geometry policy; "
+        "aspect ratio and megapixel preset. Fixed and image-derived dimensions resolve through a Krea geometry policy; "
         "presets bypass geometry resolution. Image content can use crop, contain, or stretch before VAE encoding. "
         "The target_image output matches the final target pixel grid and can be used to paint aligned attention masks."
     )
@@ -215,7 +217,8 @@ class CcCKrea2Latent:
                         "step": 16,
                     },
                 ),
-                "preset_size": (KREA_PRESET_SIZES, {"default": DEFAULT_KREA_PRESET_SIZE}),
+                "aspect_ratio": (tuple(KREA_ASPECT_RATIOS), {"default": KREA_DEFAULT_ASPECT_RATIO}),
+                "megapixels": ("FLOAT", {"default": KREA_DEFAULT_MEGAPIXELS, "min": 1.0, "max": 4.0, "step": 0.01, "round": 0.01, "display": "slider"}),
                 "geometry_policy": (GEOMETRY_POLICIES, {"default": "preserve_aspect_krea_bounds"}),
                 "content": (CONTENT_MODES, {"default": "empty"}),
                 "content_fit": (CONTENT_FIT_MODES, {"default": "crop"}),
@@ -244,7 +247,8 @@ class CcCKrea2Latent:
         dimensions="preset",
         width=1024,
         height=1024,
-        preset_size=DEFAULT_KREA_PRESET_SIZE,
+        aspect_ratio=KREA_DEFAULT_ASPECT_RATIO,
+        megapixels=KREA_DEFAULT_MEGAPIXELS,
         geometry_policy="preserve_aspect_krea_bounds",
         content="empty",
         content_fit="crop",
@@ -269,7 +273,8 @@ class CcCKrea2Latent:
             dimensions_image=dimensions_image,
             width=width,
             height=height,
-            preset_size=preset_size,
+            aspect_ratio=aspect_ratio,
+            megapixels=megapixels,
             geometry_policy=geometry_policy,
         )
 
@@ -324,7 +329,7 @@ class CcCKrea2Latent:
             f"Latent Vision: {'enabled' if latent_vision_enable else 'disabled'}",
         ]
         if dimensions == "preset":
-            lines.append(f"Preset: {preset_size}")
+            lines.extend([f"Preset Aspect Ratio: {aspect_ratio}", f"Preset Requested MP: {float(megapixels):.2f}", f"Preset Effective MP: {(target_w * target_h) / (1024 * 1024):.3f}"])
         if vision_warning:
             lines.append(vision_warning)
         if latent_vision_enable:

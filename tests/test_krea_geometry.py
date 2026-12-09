@@ -5,6 +5,11 @@ from ccc_krea2.krea_geometry import (
     KREA_MIN_SIDE,
     KREA_MAX_SIDE,
     KREA_ALIGNMENT,
+    KREA_ASPECT_RATIOS,
+    KREA_DEFAULT_ASPECT_RATIO,
+    KREA_DEFAULT_MEGAPIXELS,
+    preset_mp_geometry,
+    preset_mp_limits,
     KREA_PRESET_GEOMETRIES,
     KREA_PRESET_SIZES,
     preset_geometry,
@@ -18,9 +23,11 @@ def test_shared_krea_presets_are_the_node_source_of_truth():
     latent_required = CcCKrea2Latent.INPUT_TYPES()["required"]
     t2i_required = CcCKrea2TextToImage.INPUT_TYPES()["required"]
 
-    assert latent_required["preset_size"][0] == KREA_PRESET_SIZES
+    assert latent_required["aspect_ratio"][0] == tuple(KREA_ASPECT_RATIOS)
+    assert latent_required["aspect_ratio"][1]["default"] == KREA_DEFAULT_ASPECT_RATIO
+    assert latent_required["megapixels"][1]["default"] == KREA_DEFAULT_MEGAPIXELS
+    assert "preset_size" not in latent_required
     assert t2i_required["preset_size"][0] == KREA_PRESET_SIZES
-    assert latent_required["preset_size"][1]["default"] == DEFAULT_KREA_PRESET_SIZE
     assert t2i_required["preset_size"][1]["default"] == DEFAULT_KREA_PRESET_SIZE
 
 
@@ -41,3 +48,30 @@ def test_shared_preset_sides_respect_krea_limits():
         assert KREA_MIN_SIDE <= width <= KREA_MAX_SIDE
         assert KREA_MIN_SIDE <= height <= KREA_MAX_SIDE
         assert width % KREA_ALIGNMENT == height % KREA_ALIGNMENT == 0
+
+
+
+def test_mp_presets_never_exceed_krea_limits():
+    for aspect in KREA_ASPECT_RATIOS:
+        low, high = preset_mp_limits(aspect)
+        assert 1.0 <= low <= high <= 4.0
+        for requested in (0, low, 2, high, 4, 100):
+            width, height = preset_mp_geometry(aspect, requested)
+            assert KREA_MIN_SIDE <= width <= KREA_MAX_SIDE
+            assert KREA_MIN_SIDE <= height <= KREA_MAX_SIDE
+            assert width % KREA_ALIGNMENT == height % KREA_ALIGNMENT == 0
+
+
+def test_mp_preset_known_shapes():
+    assert preset_mp_geometry("1:1", 4) == (2048, 2048)
+    assert preset_mp_geometry("16:9", 4) == (2048, 1152)
+    assert preset_mp_geometry("9:16", 4) == (1152, 2048)
+    assert preset_mp_geometry("4:3", 4) == (2048, 1536)
+
+
+def test_mp_preset_rejects_bad_inputs():
+    import pytest
+    with pytest.raises(ValueError, match="Unsupported aspect ratio"):
+        preset_mp_geometry("21:9", 2.0)
+    with pytest.raises(ValueError, match="finite"):
+        preset_mp_geometry("1:1", float("nan"))
