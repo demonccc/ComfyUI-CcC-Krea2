@@ -207,10 +207,10 @@
       "widgets_values": [
         "",
         "preset",
-        "1536 x 1024 | 3:2 | ~1.57 MP",
+        "3:2",
+        1.5,
         1024,
         1024,
-        "preserve_aspect_krea_bounds",
         1,
         ""
       ],
