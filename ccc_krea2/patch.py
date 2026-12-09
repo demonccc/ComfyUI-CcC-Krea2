@@ -363,13 +363,16 @@ def _compute_ref_attention_bias_patchified(
     bias = torch.zeros((batch_size, 1, seq_len, seq_len), device=device, dtype=dtype)
 
     if isolate_references:
-        # CliffNodes-inspired optional reference isolation: each reference can
-        # attend only text and itself. Target-to-reference attention remains
-        # controlled separately by boosts and masks below.
+        # Isolate visual references from one another, but allow each reference
+        # to attend to the text, itself, and the target. Target-to-reference
+        # attention remains separately controlled by boosts and regional masks.
         for index in range(len(ref_token_lens)):
             a, b = offsets[index], offsets[index + 1]
-            bias[:, :, a:b, txt_len:] = float("-inf")
-            bias[:, :, a:b, a:b] = 0.0
+            # Block reference -> other references, in both directions.
+            if a > txt_len:
+                bias[:, :, a:b, txt_len:a] = float("-inf")
+            if b < target_start:
+                bias[:, :, a:b, b:target_start] = float("-inf")
 
     for index, boost in enumerate(boosts):
         ref_start = offsets[index]

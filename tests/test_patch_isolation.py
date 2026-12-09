@@ -27,20 +27,48 @@ def test_patch_isolation():
     assert "wrappers" in to
 
 
-def test_reference_isolation_blocks_reference_cross_attention_not_target_references():
+def test_reference_isolation_blocks_only_cross_reference_attention():
+    import math
+    import torch
+    from ccc_krea2.patch import _compute_ref_attention_bias_patchified
+
+    # Layout: 2 text | 4 ref 1 | 4 ref 2 | 4 target.
+    bias = _compute_ref_attention_bias_patchified(
+        boosts=[1.0, 1.0], txt_len=2, ref_token_lens=[4, 4],
+        tgt_len=4, ref_token_grids=[(2, 2), (2, 2)],
+        isolate_references=True,
+    )
+    assert bias is not None
+    assert torch.isneginf(bias[0, 0, 2:6, 6:10]).all()
+    assert torch.isneginf(bias[0, 0, 6:10, 2:6]).all()
+
+    # References can attend text, themselves, AND the target.
+    assert (bias[0, 0, 2:6, :2] == 0).all()
+    assert (bias[0, 0, 6:10, :2] == 0).all()
+    assert (bias[0, 0, 2:6, 2:6] == 0).all()
+    assert (bias[0, 0, 6:10, 6:10] == 0).all()
+    assert (bias[0, 0, 2:10, 10:] == 0).all()
+
+    # Target-to-reference boosts are unchanged, as is text attention.
+    torch.testing.assert_close(
+        bias[0, 0, 10:, 2:10],
+        torch.full((4, 8), math.log(1.9)),
+    )
+    assert (bias[0, 0, :2, :] == 0).all()
+
+
+def test_reference_isolation_off_does_not_block_cross_reference_attention():
     import torch
     from ccc_krea2.patch import _compute_ref_attention_bias_patchified
     bias = _compute_ref_attention_bias_patchified(
         boosts=[1.0, 1.0], txt_len=2, ref_token_lens=[4, 4],
         tgt_len=4, ref_token_grids=[(2, 2), (2, 2)],
-        target_grid=(2, 2), isolate_references=True,
+        isolate_references=False,
     )
     assert bias is not None
-    assert torch.isneginf(bias[0, 0, 2:6, 6:]).all()
-    assert torch.isneginf(bias[0, 0, 6:10, 2:6]).all()
-    assert (bias[0, 0, 2:6, 2:6] == 0).all()
-    assert (bias[0, 0, 10:, 2:10] == 0).all()
-    assert (bias[0, 0, :2, 2:10] == 0).all()
+    assert (bias[0, 0, 2:6, 6:10] == 0).all()
+    assert (bias[0, 0, 6:10, 2:6] == 0).all()
+    assert (bias[0, 0, 2:10, 10:] == 0).all()
 
 
 def test_edit_has_no_kv_mode_and_keeps_reference_isolation():

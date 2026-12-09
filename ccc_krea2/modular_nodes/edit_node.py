@@ -215,7 +215,7 @@ class CcCKrea2Edit:
                 "apply_krea2_edit_patch": ("BOOLEAN", {"default": True}),
             },
             "optional": {
-                "isolate_references": ("BOOLEAN", {"default": False, "tooltip": "Prevent VAE/RoPE reference tokens from attending other references or the target; target still attends references according to masks and boosts."}),
+                "isolate_references": ("BOOLEAN", {"default": False, "tooltip": "Prevent VAE/RoPE references from attending other references. They can still attend the prompt, themselves, and the target; target-to-reference attention still follows boosts and masks."}),
                 "references": ("KREA2_REFERENCE_CHAIN",),
                 "prompt_augmentation": (CCC_KREA2_PROMPT_AUGMENTATION,),
             },
