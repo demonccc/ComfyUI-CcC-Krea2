@@ -7,14 +7,10 @@ from typing import Any, Dict, Optional, Tuple
 import torch
 
 from ..constants import NODE_CATEGORY
-
+from ..krea_geometry import KREA_ALIGNMENT, KREA_MAX_SIDE, KREA_MIN_SIDE
 
 
 PADDING_FILLS = ("edge", "reflect", "neutral", "white")
-KREA_MIN_SIZE = 512
-KREA_MAX_SIZE = 2048
-KREA_ALIGNMENT = 16
-
 
 def _normalize_mask(mask: Optional[torch.Tensor], *, batch: int, height: int, width: int, device: torch.device) -> torch.Tensor:
     if mask is None:
@@ -114,7 +110,7 @@ def _pad_mask(
 
 
 def _aligned_pad_dimension(value: int) -> int:
-    return max(KREA_MIN_SIZE, ((value + KREA_ALIGNMENT - 1) // KREA_ALIGNMENT) * KREA_ALIGNMENT)
+    return max(KREA_MIN_SIDE, ((value + KREA_ALIGNMENT - 1) // KREA_ALIGNMENT) * KREA_ALIGNMENT)
 
 
 def _mask_bbox(mask: torch.Tensor) -> Optional[Tuple[int, int, int, int]]:
@@ -144,27 +140,27 @@ def _crop_geometry(image: torch.Tensor, mask: torch.Tensor):
     if bbox is None:
         raise ValueError(
             "[Krea2 CcC Paint Prepare] Automatic Crop Error: a non-empty mask "
-            "is required to locate the crop for an image larger than 2048 px."
+            "is required to locate the crop for an image larger than the maximum Krea side."
         )
     left, top, right, bottom = bbox
     bbox_width, bbox_height = right - left, bottom - top
     too_large = []
-    if bbox_width > KREA_MAX_SIZE:
+    if bbox_width > KREA_MAX_SIDE:
         too_large.append(f"mask bounding box width ({bbox_width} px)")
-    if bbox_height > KREA_MAX_SIZE:
+    if bbox_height > KREA_MAX_SIDE:
         too_large.append(f"mask bounding box height ({bbox_height} px)")
     if too_large:
         raise ValueError(
             "[Krea2 CcC Paint Prepare] Automatic Crop Error. "
             f"Mask bounding box: {bbox_width} x {bbox_height} px. "
-            f"Maximum supported dimensions: {KREA_MAX_SIZE} x {KREA_MAX_SIZE} px. "
+            f"Maximum supported dimensions: {KREA_MAX_SIDE} x {KREA_MAX_SIDE} px. "
             + " and ".join(too_large)
-            + f" exceeds the maximum of {KREA_MAX_SIZE} px. "
+            + f" exceeds the maximum of {KREA_MAX_SIDE} px. "
             "Automatic crop cannot contain the entire mask bounding box."
         )
 
-    crop_w = min(KREA_MAX_SIZE, (width // KREA_ALIGNMENT) * KREA_ALIGNMENT) if width >= KREA_MIN_SIZE else width
-    crop_h = min(KREA_MAX_SIZE, (height // KREA_ALIGNMENT) * KREA_ALIGNMENT) if height >= KREA_MIN_SIZE else height
+    crop_w = min(KREA_MAX_SIDE, (width // KREA_ALIGNMENT) * KREA_ALIGNMENT) if width >= KREA_MIN_SIDE else width
+    crop_h = min(KREA_MAX_SIDE, (height // KREA_ALIGNMENT) * KREA_ALIGNMENT) if height >= KREA_MIN_SIDE else height
     if bbox_width > crop_w or bbox_height > crop_h:
         raise ValueError(
             "[Krea2 CcC Paint Prepare] Automatic Crop Error. "
@@ -206,11 +202,11 @@ def prepare_paint_geometry(
     base_h = source_h + expansion["top"] + expansion["bottom"]
 
     # Requested outpainting has priority: it must never be silently cropped.
-    if has_outpaint and (base_w > KREA_MAX_SIZE or base_h > KREA_MAX_SIZE):
+    if has_outpaint and (base_w > KREA_MAX_SIDE or base_h > KREA_MAX_SIDE):
         failures = []
-        if base_w > KREA_MAX_SIZE:
+        if base_w > KREA_MAX_SIDE:
             failures.append(f"outpaint canvas width ({base_w} px)")
-        if base_h > KREA_MAX_SIZE:
+        if base_h > KREA_MAX_SIDE:
             failures.append(f"outpaint canvas height ({base_h} px)")
         raise ValueError(
             "[Krea2 CcC Paint Prepare] Outpaint Size Error. "
@@ -218,12 +214,12 @@ def prepare_paint_geometry(
             f"Requested outpaint: left={expansion['left']}, top={expansion['top']}, "
             f"right={expansion['right']}, bottom={expansion['bottom']} px. "
             f"Required canvas: {base_w} x {base_h} px. "
-            f"Maximum supported dimensions: {KREA_MAX_SIZE} x {KREA_MAX_SIZE} px. "
-            + " and ".join(failures) + f" exceeds the maximum of {KREA_MAX_SIZE} px. "
+            f"Maximum supported dimensions: {KREA_MAX_SIDE} x {KREA_MAX_SIDE} px. "
+            + " and ".join(failures) + f" exceeds the maximum of {KREA_MAX_SIDE} px. "
             "Outpainting disables automatic crop; reduce the requested expansion."
         )
 
-    mode = "crop" if not has_outpaint and max(source_w, source_h) > KREA_MAX_SIZE else "pad"
+    mode = "crop" if not has_outpaint and max(source_w, source_h) > KREA_MAX_SIDE else "pad"
     crop_transform = {}
     bbox_size = None
     if mode == "crop":
@@ -251,12 +247,12 @@ def prepare_paint_geometry(
         )
     base_mask = torch.maximum(base_user_mask, base_expansion_mask)
     target_w, target_h = _aligned_pad_dimension(base_w), _aligned_pad_dimension(base_h)
-    if target_w > KREA_MAX_SIZE or target_h > KREA_MAX_SIZE:
+    if target_w > KREA_MAX_SIDE or target_h > KREA_MAX_SIDE:
         raise ValueError(
             "[Krea2 CcC Paint Prepare] Outpaint Size Error. "
             f"Required canvas: {base_w} x {base_h} px. "
             f"Aligned canvas: {target_w} x {target_h} px. "
-            f"Maximum supported dimensions: {KREA_MAX_SIZE} x {KREA_MAX_SIZE} px."
+            f"Maximum supported dimensions: {KREA_MAX_SIDE} x {KREA_MAX_SIDE} px."
         )
 
     pad_left, pad_right = _axis_split(target_w - base_w, "center")
