@@ -1184,8 +1184,8 @@
         "from_image",
         1024,
         1024,
-        "2048 x 2048 | 1:1 | ~4.19 MP",
-        "nearest_krea_aspect",
+        "1:1",
+        4,
         "empty",
         "crop",
         false,
@@ -1199,8 +1199,6 @@
         "dimensions": "from_image",
         "width": 1024,
         "height": 1024,
-        "preset_size": "2048 x 2048 | 1:1 | ~4.19 MP",
-        "geometry_policy": "nearest_krea_aspect",
         "content": "empty",
         "content_fit": "crop",
         "latent_vision_enable": false,
@@ -1208,7 +1206,9 @@
         "latent_vision_max_edge": 768,
         "latent_vision_annotation": "",
         "latent_vision_mode": "visual",
-        "batch_size": 1
+        "batch_size": 1,
+        "aspect_ratio": "1:1",
+        "megapixels": 4
       }
     },
     {

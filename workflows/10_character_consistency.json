@@ -430,6 +430,11 @@
           "name": "latent_info",
           "type": "STRING",
           "links": []
+        },
+        {
+          "name": "target_image",
+          "type": "IMAGE",
+          "links": []
         }
       ],
       "properties": {
@@ -439,8 +444,8 @@
         "from_image",
         1024,
         1024,
-        "1024 x 1024 | 1:1 | ~1.05 MP",
-        "preserve_aspect_krea_bounds",
+        "1:1",
+        1,
         "empty",
         "crop",
         false,
@@ -448,10 +453,24 @@
         768,
         "",
         "visual",
-        "",
         1
       ],
-      "title": "Target Latent - Fixed 1024x1024"
+      "title": "Target Latent - Fixed 1024x1024",
+      "widgets_values_named": {
+        "dimensions": "from_image",
+        "width": 1024,
+        "height": 1024,
+        "aspect_ratio": "1:1",
+        "megapixels": 1,
+        "content": "empty",
+        "content_fit": "crop",
+        "latent_vision_enable": false,
+        "latent_vision_resize": true,
+        "latent_vision_max_edge": 768,
+        "latent_vision_annotation": "",
+        "latent_vision_mode": "visual",
+        "batch_size": 1
+      }
     },
     {
       "id": 9,
