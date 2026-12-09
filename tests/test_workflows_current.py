@@ -30,6 +30,16 @@ def test_workflow_graph_contract(path):
         if node["type"] == "CcCKrea2EditPromptCreator":
             assert len(node.get("widgets_values", ())) == 7, (path, node["id"])
             assert not any(socket["name"] == "reference_edit_image" for socket in node.get("inputs", ()))
+        if node["type"] == "CcCKrea2Latent":
+            values = node.get("widgets_values", ())
+            assert len(values) == 13, (path, node["id"])
+            assert values[3] in ("1:1", "4:3", "3:4", "3:2", "2:3", "16:9", "9:16")
+            assert "preset_size" not in node.get("widgets_values_named", {})
+            assert "geometry_policy" not in node.get("widgets_values_named", {})
+        if node["type"] == "CcCKrea2TextToImage":
+            values = node.get("widgets_values", ())
+            assert len(values) == 8, (path, node["id"])
+            assert values[2] in ("1:1", "4:3", "3:4", "3:2", "2:3", "16:9", "9:16")
         if node["type"] == "CcCKrea2Edit":
             # Edit exposes prompt, apply-patch and isolate-references (no legacy K/V toggle).
             assert len(node.get("widgets_values", ())) == 3, (path, node["id"])
@@ -50,7 +60,7 @@ def test_workflow_graph_contract(path):
         assert output < len(nodes[src].get("outputs", ())), (path, link)
         assert input_index < len(nodes[dst].get("inputs", ())), (path, link)
 
-def test_workflow_directory_has_all_ten_numbered_examples():
+def test_workflow_directory_has_all_eleven_numbered_examples():
     names = [p.name for p in FILES]
-    assert len(names) == 10
-    assert [name[:2] for name in names] == [f"{i:02d}" for i in range(1, 11)]
+    assert len(names) == 11
+    assert [name[:2] for name in names] == [f"{i:02d}" for i in range(1, 12)]

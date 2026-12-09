@@ -20,8 +20,9 @@ SCENARIOS = (
     "06_inpaint_outfit_transfer.json",
     "07_edit_outfit_transfer.json",
     "08_identity_scene_transfer.json",
-    "09_character_consistency.json",
-    "10_scene_composition.json",
+    "09_outfit_pose_transfer.json",
+    "10_character_consistency.json",
+    "11_scene_composition.json",
 )
 
 
@@ -75,7 +76,11 @@ def test_showcase_uses_current_custom_controls(filename):
             assert node["outputs"][3]["name"] == "composite_image"
         if node["type"] == "CcCKrea2Latent":
             values = node["widgets_values"]
-            assert len(values) == 14
+            assert len(values) == 13
+            assert values[3] in ("1:1", "4:3", "3:4", "3:2", "2:3", "16:9", "9:16")
+            assert isinstance(values[4], (float, int))
+            assert "preset_size" not in node.get("widgets_values_named", {})
+            assert "geometry_policy" not in node.get("widgets_values_named", {})
             assert values[8] in (True, False)  # latent_vision_resize
             assert values[11] in ("visual", "semantic")
 
