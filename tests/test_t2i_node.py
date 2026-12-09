@@ -736,3 +736,21 @@ def test_t2i_preset_caps_megapixels_by_aspect(aspect, requested, expected):
     assert latent["samples"].shape == (1, 16, height // 8, width // 8)
     assert f"Resolved Resolution: {width} x {height}" in report
     assert "Effective MP:" in report
+
+
+def test_t2i_fixed_uses_independent_dimensions():
+    _, _, _, latent, info = CcCKrea2TextToImage().process(
+        model=FakeModel(), clip=FakeCLIP(), prompt="Test",
+        dimensions="fixed", width=1300, height=1930, geometry_policy="nearest_krea_aspect",
+    )
+    assert latent["samples"].shape == (1, 16, 1936 // 8, 1296 // 8)
+    assert "Resolved Resolution: 1296 x 1936" in info
+    assert "Geometry Policy: <unused>" in info
+
+
+def test_t2i_fixed_raises_on_invalid_connected_dimension():
+    with pytest.raises(ValueError, match="Invalid fixed width: 1000 px"):
+        CcCKrea2TextToImage().process(
+            model=FakeModel(), clip=FakeCLIP(), prompt="Test",
+            dimensions="fixed", width=1000, height=1500,
+        )

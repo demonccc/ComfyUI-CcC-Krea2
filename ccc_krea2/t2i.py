@@ -6,12 +6,15 @@ import torch
 from .constants import NODE_CATEGORY, LOGGER_PREFIX, VISION_PAD_TOKEN
 from .krea_geometry import (
     GEOMETRY_POLICIES,
+    KREA_MIN_SIDE,
+    KREA_MAX_SIDE,
+    KREA_ALIGNMENT,
     KREA_ASPECT_RATIOS,
     KREA_DEFAULT_ASPECT_RATIO,
     KREA_DEFAULT_MEGAPIXELS,
     KREA_MP_UNIT,
     preset_mp_geometry,
-    resolve_krea_geometry,
+    resolve_krea_fixed_geometry,
 )
 from .modular_nodes.edit_reference_types import VisionReferenceChain, VisionReferenceEntry
 from .prompt_augmentation import (
@@ -136,11 +139,11 @@ class CcCKrea2TextToImage:
                 "megapixels": ("FLOAT", {"default": KREA_DEFAULT_MEGAPIXELS, "min": 1.0, "max": 4.0, "step": 0.01, "round": 0.01, "display": "slider"}),
                 "width": (
                     "INT",
-                    {"default": 1024, "min": 16, "max": 16384, "step": 16},
+                    {"default": 1024, "min": KREA_MIN_SIDE, "max": KREA_MAX_SIDE, "step": KREA_ALIGNMENT},
                 ),
                 "height": (
                     "INT",
-                    {"default": 1024, "min": 16, "max": 16384, "step": 16},
+                    {"default": 1024, "min": KREA_MIN_SIDE, "max": KREA_MAX_SIDE, "step": KREA_ALIGNMENT},
                 ),
                 "geometry_policy": (
                     GEOMETRY_POLICIES,
@@ -186,13 +189,12 @@ class CcCKrea2TextToImage:
             target_width, target_height = preset_mp_geometry(aspect_ratio, megapixels)
             dimensions_label = f"preset {aspect_ratio}, requested {float(megapixels):.2f} MP"
         elif dimensions == "fixed":
-            target_width, target_height = resolve_krea_geometry(
+            target_width, target_height = resolve_krea_fixed_geometry(
                 int(width),
                 int(height),
-                geometry_policy,
             )
             dimensions_label = (
-                f"fixed {int(width)} x {int(height)} -> {geometry_policy}"
+                f"fixed {int(width)} x {int(height)} -> nearest /{KREA_ALIGNMENT}"
             )
         else:
             raise ValueError(
@@ -244,7 +246,7 @@ class CcCKrea2TextToImage:
             f"Resolved Resolution: {target_width} x {target_height}",
             f"Effective MP: {(target_width * target_height) / KREA_MP_UNIT:.3f}",
             f"Target Latent Geometry: {target_width // 8} x {target_height // 8}",
-            f"Geometry Policy: {geometry_policy if dimensions == 'fixed' else '<preset>'}",
+            "Geometry Policy: <unused>",
             f"Batch Size: {batch_size}",
         ]
         for index, entry in enumerate(vision_entries, start=1):

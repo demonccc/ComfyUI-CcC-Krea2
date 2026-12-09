@@ -63,6 +63,29 @@ def preset_geometry(preset_size: str) -> Tuple[int, int]:
         ) from exc
 
 
+def resolve_krea_fixed_dimension(value: int, name: str) -> int:
+    """Validate an externally supplied Fixed dimension, then round to nearest /16.
+
+    A midpoint (8 px) rounds upward. Do not clamp out-of-range values:
+    callers need to know that their connected node produced an invalid size.
+    """
+    value = int(value)
+    if value < KREA_MIN_SIDE or value > KREA_MAX_SIDE:
+        raise ValueError(
+            f"[Krea2 CcC] Invalid fixed {name}: {value} px. "
+            f"Allowed range: {KREA_MIN_SIDE}..{KREA_MAX_SIDE} px per side."
+        )
+    return ((value + KREA_ALIGNMENT // 2) // KREA_ALIGNMENT) * KREA_ALIGNMENT
+
+
+def resolve_krea_fixed_geometry(width: int, height: int) -> Tuple[int, int]:
+    """Normalize Fixed width and height independently, without an aspect policy."""
+    return (
+        resolve_krea_fixed_dimension(width, "width"),
+        resolve_krea_fixed_dimension(height, "height"),
+    )
+
+
 def preset_mp_limits(aspect_ratio: str) -> Tuple[float, float]:
     """Return feasible MP bounds (1024² units) for a Krea aspect ratio."""
     if aspect_ratio not in KREA_ASPECT_RATIOS:

@@ -14,6 +14,7 @@ from ccc_krea2.krea_geometry import (
     KREA_PRESET_SIZES,
     preset_geometry,
     resolve_krea_geometry,
+    resolve_krea_fixed_geometry,
 )
 from ccc_krea2.modular_nodes.latent_node import CcCKrea2Latent
 from ccc_krea2.t2i import CcCKrea2TextToImage
@@ -77,3 +78,24 @@ def test_mp_preset_rejects_bad_inputs():
         preset_mp_geometry("21:9", 2.0)
     with pytest.raises(ValueError, match="finite"):
         preset_mp_geometry("1:1", float("nan"))
+
+
+def test_fixed_rejects_outside_bounds_before_rounding():
+    import pytest
+    for value, axis in ((1000, "width"), (2050, "height"), (0, "width")):
+        with pytest.raises(ValueError, match=f"Invalid fixed {axis}: {value} px"):
+            resolve_krea_fixed_geometry(value, 1024) if axis == "width" else resolve_krea_fixed_geometry(1024, value)
+
+
+def test_fixed_rounds_to_nearest_sixteen_with_ties_up():
+    assert resolve_krea_fixed_geometry(1300, 1308) == (1296, 1312)
+    assert resolve_krea_fixed_geometry(1320, 1927) == (1328, 1920)
+    assert resolve_krea_fixed_geometry(1930, 2048) == (1936, 2048)
+
+
+def test_fixed_widgets_respect_shared_limits():
+    for node in (CcCKrea2Latent, CcCKrea2TextToImage):
+        required = node.INPUT_TYPES()["required"]
+        for axis in ("width", "height"):
+            widget = required[axis][1]
+            assert (widget["min"], widget["max"], widget["step"]) == (KREA_MIN_SIDE, KREA_MAX_SIDE, KREA_ALIGNMENT)

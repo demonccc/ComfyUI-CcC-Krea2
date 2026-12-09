@@ -8,10 +8,14 @@ from ..constants import NODE_CATEGORY
 from ..geometry import resize_tensor
 from ..krea_geometry import (
     GEOMETRY_POLICIES,
+    KREA_MIN_SIDE,
+    KREA_MAX_SIDE,
+    KREA_ALIGNMENT,
     KREA_ASPECT_RATIOS,
     KREA_DEFAULT_ASPECT_RATIO,
     KREA_DEFAULT_MEGAPIXELS,
     preset_mp_geometry,
+    resolve_krea_fixed_geometry,
     resolve_krea_geometry,
 )
 from ..target_latent import get_image_dims, normalize_vae_output
@@ -49,13 +53,11 @@ def _resolve_dimensions(
 
     if dimensions == "fixed":
         source_w, source_h = int(width), int(height)
-        if source_w <= 0 or source_h <= 0:
-            raise ValueError("[Krea2 CcC Edit] fixed width and height must be greater than zero.")
-        target_w, target_h = resolve_krea_geometry(source_w, source_h, geometry_policy)
+        target_w, target_h = resolve_krea_fixed_geometry(source_w, source_h)
         return (
             target_w,
             target_h,
-            f"fixed {source_w} x {source_h} -> {geometry_policy}",
+            f"fixed {source_w} x {source_h} -> nearest /{KREA_ALIGNMENT}",
         )
 
     raise ValueError(
@@ -203,18 +205,18 @@ class CcCKrea2Latent:
                     "INT",
                     {
                         "default": 1024,
-                        "min": 16,
-                        "max": 16384,
-                        "step": 16,
+                        "min": KREA_MIN_SIDE,
+                        "max": KREA_MAX_SIDE,
+                        "step": KREA_ALIGNMENT,
                     },
                 ),
                 "height": (
                     "INT",
                     {
                         "default": 1024,
-                        "min": 16,
-                        "max": 16384,
-                        "step": 16,
+                        "min": KREA_MIN_SIDE,
+                        "max": KREA_MAX_SIDE,
+                        "step": KREA_ALIGNMENT,
                     },
                 ),
                 "aspect_ratio": (tuple(KREA_ASPECT_RATIOS), {"default": KREA_DEFAULT_ASPECT_RATIO}),
@@ -320,7 +322,7 @@ class CcCKrea2Latent:
             f"Dimensions Source: {dimensions_label}",
             f"Target Pixel Geometry: {target_w} x {target_h}",
             f"Target Latent Geometry: {target_w // 8} x {target_h // 8}",
-            f"Geometry Policy: {geometry_policy if dimensions != 'preset' else '<preset>'}",
+            f"Geometry Policy: {geometry_policy if dimensions == 'from_image' else '<unused>'}",
             f"Content: {content}",
             f"Content Fit: {content_fit if content == 'from_image' else '<unused>'}",
             f"Resize Method: {'bicubic' if content == 'from_image' else '<unused>'}",
