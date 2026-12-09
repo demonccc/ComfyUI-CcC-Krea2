@@ -210,7 +210,8 @@ def test_latent_fixed_uses_independent_dimensions():
     )
     assert latent["samples"].shape == (1, 16, 1936 // 8, 1296 // 8)
     assert preview.shape == (1, 1936, 1296, 3)
-    assert "Geometry Policy: <unused>" in report
+    assert "Target Pixel Geometry: 1296 x 1936" in report
+    assert "Geometry Policy:" not in report
 
 
 def test_latent_fixed_rejects_out_of_range_before_rounding():
