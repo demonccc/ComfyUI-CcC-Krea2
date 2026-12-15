@@ -1,8 +1,8 @@
 {
-  "id": "2fedb134-7c5a-4c62-8ee3-e14829244e10",
+  "id": "8a3e1759-3439-40f7-ad8a-956dc7ad6f53",
   "revision": 0,
-  "last_node_id": 92,
-  "last_link_id": 53,
+  "last_node_id": 93,
+  "last_link_id": 59,
   "nodes": [
     {
       "id": 1,
@@ -255,7 +255,7 @@
       "id": 6,
       "type": "LoadImage",
       "pos": [
-        -1472.5,
+        -1702.4331277963547,
         499.9999999999999
       ],
       "size": [
@@ -292,11 +292,11 @@
       ],
       "title": "SUBJECT / IDENTITY",
       "widgets_values": [
-        "subject.jpg",
+        "915084597_18200150377388566_7294002065250982814_n.jpg",
         "image"
       ],
       "widgets_values_named": {
-        "image": "subject.jpg",
+        "image": "915084597_18200150377388566_7294002065250982814_n.jpg",
         "upload": "image"
       }
     },
@@ -312,7 +312,7 @@
         600
       ],
       "flags": {},
-      "order": 12,
+      "order": 13,
       "mode": 0,
       "properties": {
         "aux_id": "demonccc/ComfyUI-CcC-Krea2",
@@ -405,7 +405,7 @@
         520
       ],
       "flags": {},
-      "order": 11,
+      "order": 12,
       "mode": 0,
       "properties": {
         "aux_id": "demonccc/ComfyUI-CcC-Krea2",
@@ -455,7 +455,7 @@
           "links": null
         }
       ],
-      "title": "Target Latent - Fixed 1024x1024",
+      "title": "Target Latent - From Image",
       "widgets_values": [
         "from_image",
         1024,
@@ -475,6 +475,8 @@
         "dimensions": "from_image",
         "width": 1024,
         "height": 1024,
+        "aspect_ratio": "1:1",
+        "megapixels": 1,
         "content": "empty",
         "content_fit": "crop",
         "latent_vision_enable": false,
@@ -482,9 +484,7 @@
         "latent_vision_max_edge": 768,
         "latent_vision_annotation": "",
         "latent_vision_mode": "visual",
-        "batch_size": 1,
-        "aspect_ratio": "1:1",
-        "megapixels": 1
+        "batch_size": 1
       }
     },
     {
@@ -499,7 +499,7 @@
         320
       ],
       "flags": {},
-      "order": 14,
+      "order": 15,
       "mode": 0,
       "properties": {
         "aux_id": "demonccc/ComfyUI-CcC-Krea2",
@@ -580,11 +580,6 @@
           "name": "edit_info",
           "type": "STRING",
           "links": []
-        },
-        {
-          "name": "rope_preview",
-          "type": "IMAGE",
-          "links": null
         }
       ],
       "widgets_values": [
@@ -610,7 +605,7 @@
         100
       ],
       "flags": {},
-      "order": 15,
+      "order": 16,
       "mode": 0,
       "properties": {
         "cnr_id": "comfy-core",
@@ -659,7 +654,7 @@
         100
       ],
       "flags": {},
-      "order": 16,
+      "order": 17,
       "mode": 0,
       "properties": {
         "aux_id": "lonecatone23/comfyUI-BlackwellAttentionFix",
@@ -706,7 +701,7 @@
         474
       ],
       "flags": {},
-      "order": 17,
+      "order": 18,
       "mode": 0,
       "properties": {
         "cnr_id": "comfy-core",
@@ -750,8 +745,8 @@
         }
       ],
       "widgets_values": [
-        11980427,
-        "fixed",
+        943518893282319,
+        "randomize",
         8,
         1,
         "euler",
@@ -759,8 +754,8 @@
         1
       ],
       "widgets_values_named": {
-        "seed": 11980427,
-        "control_after_generate": "fixed",
+        "seed": 943518893282319,
+        "control_after_generate": "randomize",
         "steps": 8,
         "cfg": 1,
         "sampler_name": "euler",
@@ -780,7 +775,7 @@
         100
       ],
       "flags": {},
-      "order": 18,
+      "order": 19,
       "mode": 0,
       "properties": {
         "cnr_id": "comfy-core",
@@ -826,7 +821,7 @@
         270
       ],
       "flags": {},
-      "order": 19,
+      "order": 20,
       "mode": 0,
       "properties": {
         "cnr_id": "comfy-core",
@@ -933,11 +928,11 @@
       ],
       "title": "OUTFIT / CLOTHING",
       "widgets_values": [
-        "outfit.jpg",
+        "biancacensori-1240723296-20260418_212805.jpg",
         "image"
       ],
       "widgets_values_named": {
-        "image": "outfit.jpg",
+        "image": "biancacensori-1240723296-20260418_212805.jpg",
         "upload": "image"
       }
     },
@@ -953,7 +948,7 @@
         600
       ],
       "flags": {},
-      "order": 13,
+      "order": 14,
       "mode": 0,
       "properties": {
         "aux_id": "demonccc/ComfyUI-CcC-Krea2",
@@ -1073,7 +1068,8 @@
           "links": [
             35,
             40,
-            51
+            51,
+            58
           ]
         },
         {
@@ -1082,7 +1078,8 @@
           "links": [
             36,
             41,
-            50
+            50,
+            59
           ]
         },
         {
@@ -1103,8 +1100,8 @@
       "id": 71,
       "type": "CcCKrea2Mask",
       "pos": [
-        -1037.3135422945625,
-        499.9999999999998
+        -1284.930915616239,
+        519.4113534686794
       ],
       "size": [
         355,
@@ -1159,7 +1156,7 @@
           "name": "image",
           "type": "IMAGE",
           "links": [
-            46
+            54
           ]
         },
         {
@@ -1171,7 +1168,7 @@
           "name": "mask_attention",
           "type": "KREA2_MASK_CHAIN",
           "links": [
-            49
+            56
           ]
         },
         {
@@ -1189,7 +1186,7 @@
       "widgets_values": [
         "sam3",
         "body",
-        -1.9961569914278066,
+        0.030422286970958723,
         0.5,
         "#000000",
         false,
@@ -1198,7 +1195,7 @@
       "widgets_values_named": {
         "source": "sam3",
         "prompt": "body",
-        "boost": -1.9961569914278066,
+        "boost": 0.030422286970958723,
         "confidence": 0.5,
         "composite_color": "#000000",
         "invert": false,
@@ -1315,15 +1312,15 @@
       "id": 92,
       "type": "CcCKrea2Mask",
       "pos": [
-        -518.7289745037319,
-        500.00000000000006
+        -413.78500567189406,
+        499.99999999999994
       ],
       "size": [
         355,
         290
       ],
       "flags": {},
-      "order": 10,
+      "order": 11,
       "mode": 0,
       "properties": {
         "aux_id": "demonccc/ComfyUI-CcC-Krea2",
@@ -1339,7 +1336,7 @@
         {
           "name": "image",
           "type": "IMAGE",
-          "link": 46
+          "link": 55
         },
         {
           "name": "mask",
@@ -1363,7 +1360,7 @@
           "name": "previous_mask_attention",
           "shape": 7,
           "type": "KREA2_MASK_CHAIN",
-          "link": 49
+          "link": 57
         }
       ],
       "outputs": [
@@ -1412,6 +1409,112 @@
         "source": "sam3",
         "prompt": "face,hair",
         "boost": 5.9804536078986175,
+        "confidence": 0.5,
+        "composite_color": "#000000",
+        "invert": false,
+        "unload_sam_model": false
+      }
+    },
+    {
+      "id": 93,
+      "type": "CcCKrea2Mask",
+      "pos": [
+        -849.3579606440665,
+        500
+      ],
+      "size": [
+        355,
+        290
+      ],
+      "flags": {},
+      "order": 10,
+      "mode": 0,
+      "properties": {
+        "aux_id": "demonccc/ComfyUI-CcC-Krea2",
+        "ver": "353b3dc0cfb3780d59dfe6cd71fa8a19b5be64bc",
+        "Node name for S&R": "CcCKrea2Mask",
+        "ue_properties": {
+          "widget_ue_connectable": {},
+          "version": "8.0.2",
+          "input_ue_unconnectable": {}
+        }
+      },
+      "inputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 54
+        },
+        {
+          "name": "mask",
+          "shape": 7,
+          "type": "MASK",
+          "link": null
+        },
+        {
+          "name": "sam_model",
+          "shape": 7,
+          "type": "MODEL",
+          "link": 58
+        },
+        {
+          "name": "sam_clip",
+          "shape": 7,
+          "type": "CLIP",
+          "link": 59
+        },
+        {
+          "name": "previous_mask_attention",
+          "shape": 7,
+          "type": "KREA2_MASK_CHAIN",
+          "link": 56
+        }
+      ],
+      "outputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "links": [
+            55
+          ]
+        },
+        {
+          "name": "mask",
+          "type": "MASK",
+          "links": []
+        },
+        {
+          "name": "mask_attention",
+          "type": "KREA2_MASK_CHAIN",
+          "links": [
+            57
+          ]
+        },
+        {
+          "name": "composite_image",
+          "type": "IMAGE",
+          "links": []
+        },
+        {
+          "name": "info",
+          "type": "STRING",
+          "links": []
+        }
+      ],
+      "title": "Face fidelity",
+      "widgets_values": [
+        "sam3",
+        "outfit,clothing",
+        -10,
+        0.5,
+        "#000000",
+        false,
+        false
+      ],
+      "widgets_values_named": {
+        "source": "sam3",
+        "prompt": "outfit,clothing",
+        "boost": -10,
         "confidence": 0.5,
         "composite_color": "#000000",
         "invert": false,
@@ -1541,6 +1644,38 @@
       "IMAGE"
     ],
     [
+      47,
+      92,
+      0,
+      8,
+      0,
+      "IMAGE"
+    ],
+    [
+      48,
+      92,
+      2,
+      8,
+      2,
+      "KREA2_MASK_CHAIN"
+    ],
+    [
+      53,
+      92,
+      0,
+      17,
+      1,
+      "IMAGE"
+    ],
+    [
+      52,
+      61,
+      0,
+      9,
+      4,
+      "KREA2_REFERENCE_CHAIN"
+    ],
+    [
       17,
       9,
       1,
@@ -1613,36 +1748,12 @@
       "CLIP"
     ],
     [
-      46,
-      71,
+      51,
+      70,
       0,
-      92,
-      0,
-      "IMAGE"
-    ],
-    [
-      47,
-      92,
-      0,
-      8,
-      0,
-      "IMAGE"
-    ],
-    [
-      48,
       92,
       2,
-      8,
-      2,
-      "KREA2_MASK_CHAIN"
-    ],
-    [
-      49,
-      71,
-      2,
-      92,
-      4,
-      "KREA2_MASK_CHAIN"
+      "MODEL"
     ],
     [
       50,
@@ -1653,47 +1764,76 @@
       "CLIP"
     ],
     [
-      51,
-      70,
+      54,
+      71,
+      0,
+      93,
+      0,
+      "IMAGE"
+    ],
+    [
+      55,
+      93,
       0,
       92,
+      0,
+      "IMAGE"
+    ],
+    [
+      56,
+      71,
+      2,
+      93,
+      4,
+      "KREA2_MASK_CHAIN"
+    ],
+    [
+      57,
+      93,
+      2,
+      92,
+      4,
+      "KREA2_MASK_CHAIN"
+    ],
+    [
+      58,
+      70,
+      0,
+      93,
       2,
       "MODEL"
     ],
     [
-      52,
-      61,
-      0,
-      9,
-      4,
-      "KREA2_REFERENCE_CHAIN"
-    ],
-    [
-      53,
-      92,
-      0,
-      17,
+      59,
+      70,
       1,
-      "IMAGE"
+      93,
+      3,
+      "CLIP"
     ]
   ],
   "groups": [],
   "config": {},
   "extra": {
     "ds": {
-      "scale": 0.6803280385304288,
+      "scale": 1.0825044220671347,
       "offset": [
-        827.2272885449538,
-        -664.6225589977637
+        -1581.9540745097804,
+        114.75508521653336
       ]
     },
     "ue_links": [],
     "links_added_by_ue": [],
-    "frontendVersion": "1.61.13",
+    "frontendVersion": "1.61.21",
     "VHS_latentpreview": false,
     "VHS_latentpreviewrate": 0,
     "VHS_MetadataImage": true,
     "VHS_KeepIntermediate": true
+  },
+  "extensions": {
+    "seed_widgets": {
+      "12": 0
+    }
   },
   "version": 0.4,
   "seed_widgets": {
