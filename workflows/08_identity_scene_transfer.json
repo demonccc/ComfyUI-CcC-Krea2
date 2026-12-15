@@ -1,8 +1,8 @@
 {
-  "id": "d971ae8e-4189-44a9-9da4-41d812ecc2e7",
+  "id": "c70510a6-b3cb-4c6a-9fbd-59d1722795cd",
   "revision": 0,
-  "last_node_id": 95,
-  "last_link_id": 61,
+  "last_node_id": 96,
+  "last_link_id": 70,
   "nodes": [
     {
       "id": 1,
@@ -48,11 +48,11 @@
         }
       ],
       "widgets_values": [
-        "Neutrino_v3_base_bf16.safetensors",
+        "moodyKrea2Mix_v3-Global-FP8.safetensors",
         "default"
       ],
       "widgets_values_named": {
-        "unet_name": "Neutrino_v3_base_bf16.safetensors",
+        "unet_name": "moodyKrea2Mix_v3-Global-FP8.safetensors",
         "weight_dtype": "default"
       }
     },
@@ -93,8 +93,7 @@
           "name": "CLIP",
           "type": "CLIP",
           "links": [
-            10,
-            26
+            10
           ]
         }
       ],
@@ -155,10 +154,10 @@
         }
       ],
       "widgets_values": [
-        "qwen_image_vae.safetensors"
+        "hdrVAEAnimaKrea2QWEN_fp32.safetensors"
       ],
       "widgets_values_named": {
-        "vae_name": "qwen_image_vae.safetensors"
+        "vae_name": "hdrVAEAnimaKrea2QWEN_fp32.safetensors"
       }
     },
     {
@@ -256,12 +255,12 @@
       "id": 5,
       "type": "LoadImage",
       "pos": [
-        2892.8007084840638,
-        169.16298692551183
+        -710.1713126988227,
+        475.1549107877225
       ],
       "size": [
         300,
-        314
+        314.00000000000006
       ],
       "flags": {},
       "order": 3,
@@ -292,13 +291,13 @@
           "links": []
         }
       ],
-      "title": "SCENE / POSE",
+      "title": "SCENE",
       "widgets_values": [
-        "scene.jpg",
+        "yambu.company-80163809345_3-20261213_231115.jpg",
         "image"
       ],
       "widgets_values_named": {
-        "image": "scene.jpg",
+        "image": "yambu.company-80163809345_3-20261213_231115.jpg",
         "upload": "image"
       }
     },
@@ -306,8 +305,8 @@
       "id": 6,
       "type": "LoadImage",
       "pos": [
-        -19.816218027124478,
-        928.8403504226729
+        -828.8704954118147,
+        1144.3098215754449
       ],
       "size": [
         300,
@@ -341,13 +340,13 @@
           "links": []
         }
       ],
-      "title": "SUBJECT / IDENTITY",
+      "title": "SUBJECT",
       "widgets_values": [
-        "subject.jpg",
+        "yawakinchan3.webp",
         "image"
       ],
       "widgets_values_named": {
-        "image": "subject.jpg",
+        "image": "yawakinchan3.webp",
         "upload": "image"
       }
     },
@@ -411,7 +410,7 @@
       "title": "Scene Reference",
       "widgets_values": [
         true,
-        0,
+        4,
         "contain",
         "inside",
         "center",
@@ -428,7 +427,7 @@
       ],
       "widgets_values_named": {
         "vae_rope_enable": true,
-        "vae_rope_boost": 0,
+        "vae_rope_boost": 4,
         "vae_rope_reference_fit": "contain",
         "vae_rope_placement_grid": "inside",
         "vae_rope_grid_horizontal_position": "center",
@@ -448,8 +447,8 @@
       "id": 8,
       "type": "CcCKrea2Reference",
       "pos": [
-        979.551554403116,
-        814.3176996136795
+        430.7441743464089,
+        1156.3098215754449
       ],
       "size": [
         470,
@@ -472,7 +471,7 @@
         {
           "name": "image",
           "type": "IMAGE",
-          "link": 46
+          "link": 70
         },
         {
           "name": "previous_references",
@@ -484,7 +483,7 @@
           "name": "mask_attention",
           "shape": 7,
           "type": "KREA2_MASK_CHAIN",
-          "link": 45
+          "link": 69
         }
       ],
       "outputs": [
@@ -492,7 +491,7 @@
           "name": "references",
           "type": "KREA2_REFERENCE_CHAIN",
           "links": [
-            25
+            62
           ]
         },
         {
@@ -504,7 +503,7 @@
       "title": "Subject Reference",
       "widgets_values": [
         true,
-        1,
+        0,
         "contain",
         "inside",
         "center",
@@ -514,14 +513,14 @@
         "latent",
         "This is the subject image.",
         true,
-        1,
+        2,
         false,
         768,
         "visual"
       ],
       "widgets_values_named": {
         "vae_rope_enable": true,
-        "vae_rope_boost": 1,
+        "vae_rope_boost": 0,
         "vae_rope_reference_fit": "contain",
         "vae_rope_placement_grid": "inside",
         "vae_rope_grid_horizontal_position": "center",
@@ -531,7 +530,7 @@
         "vae_rope_rope_geometry": "latent",
         "vae_rope_prompt_annotation": "This is the subject image.",
         "vision_enable": true,
-        "vision_weight": 1,
+        "vision_weight": 2,
         "vision_resize": false,
         "vision_max_edge": 768,
         "vision_mode": "visual"
@@ -541,8 +540,8 @@
       "id": 17,
       "type": "CcCKrea2Latent",
       "pos": [
-        831.8350453706581,
-        1536.0737568404509
+        1061.16756311526,
+        475.15491078772266
       ],
       "size": [
         540,
@@ -599,7 +598,7 @@
           "links": null
         }
       ],
-      "title": "Target Latent - Fixed 1024x1024",
+      "title": "Target Latent - From Image",
       "widgets_values": [
         "from_image",
         1024,
@@ -619,6 +618,8 @@
         "dimensions": "from_image",
         "width": 1024,
         "height": 1024,
+        "aspect_ratio": "1:1",
+        "megapixels": 1,
         "content": "empty",
         "content_fit": "crop",
         "latent_vision_enable": false,
@@ -626,24 +627,22 @@
         "latent_vision_max_edge": 768,
         "latent_vision_annotation": "",
         "latent_vision_mode": "visual",
-        "batch_size": 1,
-        "aspect_ratio": "1:1",
-        "megapixels": 1
+        "batch_size": 1
       }
     },
     {
       "id": 9,
       "type": "CcCKrea2Edit",
       "pos": [
-        1061.16756311526,
-        -41.283949854231615
+        1031.16756311526,
+        -63.99999999999999
       ],
       "size": [
         600,
         320
       ],
       "flags": {},
-      "order": 16,
+      "order": 14,
       "mode": 0,
       "properties": {
         "aux_id": "demonccc/ComfyUI-CcC-Krea2",
@@ -679,18 +678,10 @@
           "link": 23
         },
         {
-          "name": "positive_prompt",
-          "type": "STRING",
-          "widget": {
-            "name": "positive_prompt"
-          },
-          "link": 27
-        },
-        {
           "name": "references",
           "shape": 7,
           "type": "KREA2_REFERENCE_CHAIN",
-          "link": 28
+          "link": 62
         },
         {
           "name": "prompt_augmentation",
@@ -732,37 +723,32 @@
           "name": "edit_info",
           "type": "STRING",
           "links": []
-        },
-        {
-          "name": "rope_preview",
-          "type": "IMAGE",
-          "links": null
         }
       ],
       "widgets_values": [
-        "",
+        "Replace the person in the scene image with the person from the subject image. Preserve the exact facial identity, facial features, body shape, and proportions of the subject image. Recreate the pose, body position, gestures, head orientation, and gaze of the person in the scene image as closely as possible. Preserve the original scene, background, lighting, camera angle, framing, and composition. The final image must look natural, with the subject seamlessly integrated into the scene.",
         true,
-        false
+        true
       ],
       "widgets_values_named": {
-        "positive_prompt": "",
+        "positive_prompt": "Replace the person in the scene image with the person from the subject image. Preserve the exact facial identity, facial features, body shape, and proportions of the subject image. Recreate the pose, body position, gestures, head orientation, and gaze of the person in the scene image as closely as possible. Preserve the original scene, background, lighting, camera angle, framing, and composition. The final image must look natural, with the subject seamlessly integrated into the scene.",
         "apply_krea2_edit_patch": true,
-        "isolate_references": false
+        "isolate_references": true
       }
     },
     {
       "id": 10,
       "type": "ModelSamplingAuraFlow",
       "pos": [
-        1750,
-        0
+        1754.9664690346192,
+        -64
       ],
       "size": [
         300,
         100
       ],
       "flags": {},
-      "order": 19,
+      "order": 15,
       "mode": 0,
       "properties": {
         "cnr_id": "comfy-core",
@@ -804,14 +790,14 @@
       "type": "BlackwellAttentionFix",
       "pos": [
         2100,
-        0
+        -64
       ],
       "size": [
         300,
         100
       ],
       "flags": {},
-      "order": 20,
+      "order": 16,
       "mode": 0,
       "properties": {
         "aux_id": "lonecatone23/comfyUI-BlackwellAttentionFix",
@@ -850,15 +836,15 @@
       "id": 12,
       "type": "KSampler",
       "pos": [
-        2529.265205978098,
-        37.981200478933076
+        2510.6404450290247,
+        -64
       ],
       "size": [
         300,
         474
       ],
       "flags": {},
-      "order": 21,
+      "order": 17,
       "mode": 0,
       "properties": {
         "cnr_id": "comfy-core",
@@ -932,7 +918,7 @@
         100
       ],
       "flags": {},
-      "order": 22,
+      "order": 18,
       "mode": 0,
       "properties": {
         "cnr_id": "comfy-core",
@@ -970,7 +956,7 @@
       "id": 14,
       "type": "SaveImage",
       "pos": [
-        3200,
+        3374.9807991889325,
         0
       ],
       "size": [
@@ -978,7 +964,7 @@
         270
       ],
       "flags": {},
-      "order": 23,
+      "order": 19,
       "mode": 0,
       "properties": {
         "cnr_id": "comfy-core",
@@ -1045,103 +1031,11 @@
       "bgcolor": "#653"
     },
     {
-      "id": 18,
-      "type": "CcCKrea2EditPromptCreator",
-      "pos": [
-        1472.2003914076452,
-        685.8704821489617
-      ],
-      "size": [
-        560,
-        680
-      ],
-      "flags": {},
-      "order": 14,
-      "mode": 0,
-      "properties": {
-        "aux_id": "demonccc/ComfyUI-CcC-Krea2",
-        "ver": "9c9cd55421b3478e365771b9359775cd3120883c",
-        "Node name for S&R": "CcCKrea2EditPromptCreator",
-        "ue_properties": {
-          "widget_ue_connectable": {},
-          "version": "8.0.2",
-          "input_ue_unconnectable": {}
-        }
-      },
-      "inputs": [
-        {
-          "name": "clip",
-          "type": "CLIP",
-          "link": 26
-        },
-        {
-          "name": "references",
-          "shape": 7,
-          "type": "KREA2_REFERENCE_CHAIN",
-          "link": 25
-        }
-      ],
-      "outputs": [
-        {
-          "name": "created_prompt",
-          "type": "STRING",
-          "links": [
-            27,
-            41
-          ]
-        },
-        {
-          "name": "references",
-          "type": "KREA2_REFERENCE_CHAIN",
-          "links": [
-            28
-          ]
-        },
-        {
-          "name": "creator_info",
-          "type": "STRING",
-          "links": [
-            49
-          ]
-        },
-        {
-          "name": "thinking",
-          "type": "STRING",
-          "links": [
-            42
-          ]
-        }
-      ],
-      "title": "Prompt Creator - create_from_image_i2i",
-      "widgets_values": [
-        "create_from_image_i2i",
-        "masked",
-        "Create a prompt to remove and replace only the identity and the body shape of the woman of the image 1 with the woman of the image 2. The woman of the image 2 must use the same clothes of the woman of image 1. Add to the prompt a detailed, explicit description of the visible body shape, anatomy, and proportions of the woman of image 2, without inventing physical characteristics. In he final prompt use \"scene image\" when the image 1 is referenced and \"subject image\" when the image 2 is referenced. ",
-        true,
-        4096,
-        0.25,
-        0.9,
-        1100644012578488,
-        "randomize"
-      ],
-      "widgets_values_named": {
-        "mode": "create_from_image_i2i",
-        "image_analysis_mode": "masked",
-        "instructions": "Create a prompt to remove and replace only the identity and the body shape of the woman of the image 1 with the woman of the image 2. The woman of the image 2 must use the same clothes of the woman of image 1. Add to the prompt a detailed, explicit description of the visible body shape, anatomy, and proportions of the woman of image 2, without inventing physical characteristics. In he final prompt use \"scene image\" when the image 1 is referenced and \"subject image\" when the image 2 is referenced. ",
-        "thinking": true,
-        "max_tokens": 4096,
-        "temperature": 0.25,
-        "top_p": 0.9,
-        "seed": 1100644012578488,
-        "control_after_generate": "randomize"
-      }
-    },
-    {
       "id": 70,
       "type": "CheckpointLoaderSimple",
       "pos": [
-        -1244.0397195722644,
-        350.36116062166036
+        -641.8415422202723,
+        222.47163332336382
       ],
       "size": [
         355,
@@ -1175,7 +1069,7 @@
           "links": [
             32,
             37,
-            47
+            67
           ]
         },
         {
@@ -1184,7 +1078,7 @@
           "links": [
             33,
             38,
-            48
+            68
           ]
         },
         {
@@ -1205,8 +1099,8 @@
       "id": 71,
       "type": "CcCKrea2Mask",
       "pos": [
-        -742.7155303990008,
-        426.94311893260203
+        -178.92084472478172,
+        475.1549107877225
       ],
       "size": [
         355,
@@ -1290,8 +1184,8 @@
       "title": "Scene person — reduce identity",
       "widgets_values": [
         "sam3",
-        "face",
-        -2,
+        "outfit,face,hair,clothing",
+        -7.992992367146567,
         0.5,
         "#000000",
         false,
@@ -1299,8 +1193,8 @@
       ],
       "widgets_values_named": {
         "source": "sam3",
-        "prompt": "face",
-        "boost": -2,
+        "prompt": "outfit,face,hair,clothing",
+        "boost": -7.992992367146567,
         "confidence": 0.5,
         "composite_color": "#000000",
         "invert": false,
@@ -1311,8 +1205,8 @@
       "id": 72,
       "type": "CcCKrea2Mask",
       "pos": [
-        -1034.766212319678,
-        917.7934556704643
+        -447.9331581206407,
+        1144.3098215754449
       ],
       "size": [
         355,
@@ -1367,7 +1261,7 @@
           "name": "image",
           "type": "IMAGE",
           "links": [
-            43
+            65
           ]
         },
         {
@@ -1379,7 +1273,7 @@
           "name": "mask_attention",
           "type": "KREA2_MASK_CHAIN",
           "links": [
-            44
+            66
           ]
         },
         {
@@ -1396,8 +1290,8 @@
       "title": "Subject face — preserve identity",
       "widgets_values": [
         "sam3",
-        "woman",
-        4,
+        "person",
+        3.005513450417954,
         0.5,
         "#000000",
         false,
@@ -1405,8 +1299,8 @@
       ],
       "widgets_values_named": {
         "source": "sam3",
-        "prompt": "woman",
-        "boost": 4,
+        "prompt": "person",
+        "boost": 3.005513450417954,
         "confidence": 0.5,
         "composite_color": "#000000",
         "invert": false,
@@ -1414,95 +1308,11 @@
       }
     },
     {
-      "id": 90,
-      "type": "PreviewAny",
-      "pos": [
-        2100,
-        520
-      ],
-      "size": [
-        358.38575453686735,
-        301.98870230942146
-      ],
-      "flags": {},
-      "order": 15,
-      "mode": 0,
-      "properties": {
-        "cnr_id": "comfy-core",
-        "ver": "0.47.0",
-        "Node name for S&R": "PreviewAny",
-        "ue_properties": {
-          "widget_ue_connectable": {},
-          "version": "8.0.2",
-          "input_ue_unconnectable": {}
-        }
-      },
-      "inputs": [
-        {
-          "name": "source",
-          "type": "*",
-          "link": 41
-        }
-      ],
-      "outputs": [
-        {
-          "name": "STRING",
-          "type": "STRING",
-          "links": []
-        }
-      ],
-      "title": "Generated prompt",
-      "widgets_values": [],
-      "widgets_values_named": {}
-    },
-    {
-      "id": 91,
-      "type": "PreviewAny",
-      "pos": [
-        2120.427849338429,
-        929.3663025075411
-      ],
-      "size": [
-        427.73533254161794,
-        380
-      ],
-      "flags": {},
-      "order": 18,
-      "mode": 0,
-      "properties": {
-        "cnr_id": "comfy-core",
-        "ver": "0.47.0",
-        "Node name for S&R": "PreviewAny",
-        "ue_properties": {
-          "widget_ue_connectable": {},
-          "version": "8.0.2",
-          "input_ue_unconnectable": {}
-        }
-      },
-      "inputs": [
-        {
-          "name": "source",
-          "type": "*",
-          "link": 42
-        }
-      ],
-      "outputs": [
-        {
-          "name": "STRING",
-          "type": "STRING",
-          "links": []
-        }
-      ],
-      "title": "Qwen thinking",
-      "widgets_values": [],
-      "widgets_values_named": {}
-    },
-    {
-      "id": 92,
+      "id": 96,
       "type": "CcCKrea2Mask",
       "pos": [
-        -523.3106558569144,
-        946.8820286993449
+        -8.594491887115908,
+        1131.251846143969
       ],
       "size": [
         355,
@@ -1525,7 +1335,7 @@
         {
           "name": "image",
           "type": "IMAGE",
-          "link": 43
+          "link": 65
         },
         {
           "name": "mask",
@@ -1537,19 +1347,19 @@
           "name": "sam_model",
           "shape": 7,
           "type": "MODEL",
-          "link": 47
+          "link": 67
         },
         {
           "name": "sam_clip",
           "shape": 7,
           "type": "CLIP",
-          "link": 48
+          "link": 68
         },
         {
           "name": "previous_mask_attention",
           "shape": 7,
           "type": "KREA2_MASK_CHAIN",
-          "link": 44
+          "link": 66
         }
       ],
       "outputs": [
@@ -1557,7 +1367,7 @@
           "name": "image",
           "type": "IMAGE",
           "links": [
-            46
+            70
           ]
         },
         {
@@ -1569,7 +1379,7 @@
           "name": "mask_attention",
           "type": "KREA2_MASK_CHAIN",
           "links": [
-            45
+            69
           ]
         },
         {
@@ -1586,75 +1396,22 @@
       "title": "Subject face — preserve identity",
       "widgets_values": [
         "sam3",
-        "outfit, clothes",
-        -10,
-        0,
+        "face,hair,outfit,clothing",
+        5.997471346190828,
+        0.5,
         "#000000",
         false,
         false
       ],
       "widgets_values_named": {
         "source": "sam3",
-        "prompt": "outfit, clothes",
-        "boost": -10,
-        "confidence": 0,
+        "prompt": "face,hair,outfit,clothing",
+        "boost": 5.997471346190828,
+        "confidence": 0.5,
         "composite_color": "#000000",
         "invert": false,
         "unload_sam_model": false
       }
-    },
-    {
-      "id": 93,
-      "type": "PreviewAny",
-      "pos": [
-        2067.5911053876066,
-        1416.743902705661
-      ],
-      "size": [
-        210,
-        122
-      ],
-      "flags": {},
-      "order": 17,
-      "mode": 0,
-      "properties": {
-        "cnr_id": "comfy-core",
-        "ver": "0.47.0",
-        "Node name for S&R": "PreviewAny",
-        "ue_properties": {
-          "version": "8.0.2",
-          "widget_ue_connectable": {},
-          "input_ue_unconnectable": {},
-          "title_regex": null,
-          "input_regex": null,
-          "group_regex": null,
-          "title_regex_invert": false,
-          "input_regex_invert": false,
-          "group_regex_invert": false,
-          "apply_to_unrepeated": 0,
-          "send_to_any": 0,
-          "string_to_combo": 0,
-          "repeated_type_rule": 0,
-          "group_restricted": 0,
-          "color_restricted": 0
-        }
-      },
-      "inputs": [
-        {
-          "name": "source",
-          "type": "*",
-          "link": 49
-        }
-      ],
-      "outputs": [
-        {
-          "name": "STRING",
-          "type": "STRING",
-          "links": null
-        }
-      ],
-      "widgets_values": [],
-      "widgets_values_named": {}
     }
   ],
   "links": [
@@ -1747,22 +1504,6 @@
       "LATENT"
     ],
     [
-      26,
-      2,
-      0,
-      18,
-      0,
-      "CLIP"
-    ],
-    [
-      27,
-      18,
-      0,
-      9,
-      4,
-      "STRING"
-    ],
-    [
       31,
       5,
       0,
@@ -1777,46 +1518,6 @@
       72,
       0,
       "IMAGE"
-    ],
-    [
-      41,
-      18,
-      0,
-      90,
-      0,
-      "STRING"
-    ],
-    [
-      42,
-      18,
-      3,
-      91,
-      0,
-      "STRING"
-    ],
-    [
-      43,
-      72,
-      0,
-      92,
-      0,
-      "IMAGE"
-    ],
-    [
-      46,
-      92,
-      0,
-      8,
-      0,
-      "IMAGE"
-    ],
-    [
-      49,
-      18,
-      2,
-      93,
-      0,
-      "STRING"
     ],
     [
       52,
@@ -1851,28 +1552,12 @@
       "KREA2_REFERENCE_CHAIN"
     ],
     [
-      45,
-      92,
-      2,
-      8,
-      2,
-      "KREA2_MASK_CHAIN"
-    ],
-    [
       30,
       5,
       0,
       17,
       1,
       "IMAGE"
-    ],
-    [
-      28,
-      18,
-      1,
-      9,
-      5,
-      "KREA2_REFERENCE_CHAIN"
     ],
     [
       17,
@@ -1897,14 +1582,6 @@
       12,
       3,
       "LATENT"
-    ],
-    [
-      25,
-      8,
-      0,
-      18,
-      1,
-      "KREA2_REFERENCE_CHAIN"
     ],
     [
       32,
@@ -1939,43 +1616,75 @@
       "CLIP"
     ],
     [
-      47,
+      62,
+      8,
+      0,
+      9,
+      4,
+      "KREA2_REFERENCE_CHAIN"
+    ],
+    [
+      65,
+      72,
+      0,
+      96,
+      0,
+      "IMAGE"
+    ],
+    [
+      66,
+      72,
+      2,
+      96,
+      4,
+      "KREA2_MASK_CHAIN"
+    ],
+    [
+      67,
       70,
       0,
-      92,
+      96,
       2,
       "MODEL"
     ],
     [
-      48,
+      68,
       70,
       1,
-      92,
+      96,
       3,
       "CLIP"
     ],
     [
-      44,
-      72,
+      69,
+      96,
       2,
-      92,
-      4,
+      8,
+      2,
       "KREA2_MASK_CHAIN"
+    ],
+    [
+      70,
+      96,
+      0,
+      8,
+      0,
+      "IMAGE"
     ]
   ],
   "groups": [],
   "config": {},
   "extra": {
     "ds": {
-      "scale": 1.1800139729465629,
+      "scale": 0.8172216375925836,
       "offset": [
-        -1845.7144996443687,
-        -37.26131226031468
+        253.39004489551456,
+        -615.872286166536
       ]
     },
     "ue_links": [],
     "links_added_by_ue": [],
-    "frontendVersion": "1.61.13",
+    "frontendVersion": "1.61.21",
     "VHS_latentpreview": false,
     "VHS_latentpreviewrate": 0,
     "VHS_MetadataImage": true,
@@ -1989,7 +1698,6 @@
   },
   "version": 0.4,
   "seed_widgets": {
-    "12": 0,
-    "18": 7
+    "12": 0
   }
 }
