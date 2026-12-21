@@ -64,3 +64,34 @@ def test_workflow_directory_has_all_eleven_numbered_examples():
     names = [p.name for p in FILES]
     assert len(names) == 11
     assert [name[:2] for name in names] == [f"{i:02d}" for i in range(1, 12)]
+
+
+# Repository examples must never include filenames copied from a user's
+# ComfyUI workspace. Only these explicitly generic dummy names are allowed.
+DUMMY_IMAGE_FILENAMES = {
+    "scene.jpg",
+    "subject.jpg",
+    "source.jpg",
+    "outfit.jpg",
+    "inspiration.jpg",
+    "environment_2.jpg",
+    "props_lighting.jpg",
+}
+
+
+@pytest.mark.parametrize("path", FILES, ids=lambda p: p.name)
+def test_workflow_load_images_use_only_dummy_filenames(path):
+    data = json.loads(path.read_text(encoding="utf-8"))
+    for node in data["nodes"]:
+        if node["type"] != "LoadImage":
+            continue
+        values = node.get("widgets_values", [])
+        assert values, (path, node["id"], "Missing dummy image filename")
+        assert values[0] in DUMMY_IMAGE_FILENAMES, (
+            path, node["id"], "Unexpected real image filename", values[0],
+        )
+        named = node.get("widgets_values_named", {})
+        if "image" in named:
+            assert named["image"] == values[0], (
+                path, node["id"], "Named image must match dummy value",
+            )
