@@ -4,6 +4,10 @@ ComfyUI-Krea-CcC provides ComfyUI nodes for Krea 2 generation, text-to-image, re
 
 The public surface currently contains **15 registered nodes** (including the unified Reference and the two legacy reference nodes). The former Reference Cache feature has been removed. Paint geometry remains internal to Paint Prepare/Restore.
 
+## Workflow Gallery
+
+Browse the [**11 documented workflow examples**](docs/workflows/README.md) for descriptions, JSON links and placeholders for licensed source photographs, generated results and reproduction settings. The gallery is a documentation scaffold; outputs are not yet validated.
+
 ## Unified Reference (new workflows)
 
 **Krea2 CcC Reference** combines the former Visual and Vision reference controls in one node and one source `image`. The reference role label (`vae_rope_prompt_annotation`) belongs to the VAE/RoPE section, independently of the Vision mode; the shipped example workflows store this field explicitly; ComfyUI does not automatically migrate or repair saved widget values. The controls are ordered with `vae_rope_enable` and the VAE/RoPE geometry and annotation first, followed by `vision_enable`, `vision_weight`, then Vision resize, mode and optional instruction. Both groups are enabled by default. Disabled groups are greyed out in ComfyUI and are not processed. Vision optionally downsizes the source with bicubic antialiasing (`vision_resize=true`, `vision_max_edge=768`) independently of Visual, without cropping or upscaling. The combined node omits the legacy guidance detail/sampling presets, which have no equivalent Edit effect. `vision_weight` (0.0–2.0, default 1.0) multiplies only this reference’s Qwen image-token embeddings after Vision-mode processing; 0.0 zeros those rows, 1.0 is neutral, and 2.0 doubles them. It does not change the prompt, VAE/RoPE Boost, or target geometry. The image remains present during Qwen encoding, so 0.0 does not guarantee removal of information already mixed into other contextual tokens.
