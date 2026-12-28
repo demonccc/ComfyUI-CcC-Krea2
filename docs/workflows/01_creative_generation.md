@@ -1,63 +1,45 @@
 # 01 — Creative Generation
 
-[← Workflow Gallery](README.md) · [Open workflow JSON](../../workflows/01_creative_generation.json)
+[← Workflow Gallery](README.md) · [View generated examples](01_creative_generation_examples.md) · [Download workflow JSON](../../workflows/01_creative_generation.json)
 
-**Status:** ☐ Awaiting image examples and ComfyUI validation  
-**Category:** T2I / Prompt Creator / Vision
+## Purpose
 
-## Objective
-
-Text-to-image generation guided by a source inspiration photograph.
+Create original images from a **short text idea**, without any source image or inspiration photograph. The optional Qwen-based Prompt Creator can expand that idea into a richer prompt before Krea2 generates the image.
 
 ## How it works
 
-Uses an inspiration image as a Vision-only Reference. Prompt Creator (`create_from_image_t2i`) writes an English description for Krea2 Text To Image, then the sampler generates a new image. Optional LoRA stack is disabled in the checked-in example.
+1. Enter a concise concept in **Krea2 CcC Prompt Creator**, using `enhance_t2i`.
+2. Qwen expands that idea into a prompt and provides an optional thinking/debug output for inspection.
+3. The generated prompt goes into **Krea2 CcC Text To Image**.
+4. Krea2 builds text conditioning and an empty latent at the selected resolution.
+5. The sampler generates an image, the VAE decodes it, and SaveImage writes the output.
 
-## Required input photographs
+No input IMAGE or Visual/Vision Reference is required. The optional LoRA Stack is disabled in this example. The Prompt Creator may be bypassed by supplying a prompt directly to Text To Image.
 
-- `inspiration.jpg` — replace this placeholder locally with a suitable licensed photograph.
+## Example gallery
 
-## Example inputs
+See **[six categories and sixteen generated examples](01_creative_generation_examples.md)**: Comic, Anime, Photography, Sci-Fi, Nature and 3D. Each category includes its original short prompt and linked outputs.
 
-> Pending: upload photographs under `assets/workflows/01/`. Uncomment the Markdown below after uploading.
+## Current checked-in settings
 
-<!-- ![inspiration.jpg](../../assets/workflows/01/inspiration.jpg) -->
-
-## Expected result
-
-An original generated image guided by the inspiration reference (not a copy).
-
-**Actual output:** Not yet documented. Do not treat the description above as a verified generation.
-
-<!-- ![Generated result](../../assets/workflows/01/result.jpg) -->
-
-## Workflow graph
-
-<!-- ![ComfyUI workflow graph](../../assets/workflows/01/workflow.png) -->
-
-## Reproduction details
-
-| Field | Value |
+| Component | Selection |
 |---|---|
-| Workflow JSON | [`01_creative_generation.json`](../../workflows/01_creative_generation.json) |
-| Model / version | TODO |
-| Edit LoRA / additional LoRAs | TODO |
-| ComfyUI / custom node revision | TODO |
-| Seed / sampler / steps / CFG | TODO |
-| Important Reference / Vision / mask boosts | TODO |
-| Effective prompt (if generated) | TODO |
-| Result reviewed | ☐ No |
+| Diffusion model | `moodyKrea2Mix_v3-Global-FP8.safetensors` |
+| Text encoder | `qwen3VL4BAbliteratedComfyui_FP8.safetensors` |
+| VAE | `qwen_image_vae.safetensors` |
+| Prompt Creator | `enhance_t2i`, thinking enabled |
+| Optional LoRAs | Disabled |
+| Output preset | 3:2, 1.5 MP |
+| Sampling | Euler, beta scheduler, 8 steps, CFG 1 (as saved in JSON) |
 
-## Observations and limitations
+These are the settings saved in the example JSON, not requirements for every use. Output may vary with models, seeds, prompts and environment.
 
-- TODO: Note what changed, what remained stable and whether the intended behavior was achieved.
-- TODO: Document failure cases and any adjustments used for the published result.
+## Workflow layout
 
-## Image credits and license
+The JSON preserves the author's node and group positions: Krea2 models, optional LoRAs, T2I, sampling, decode/output and prompt enhancement.
 
-| Image | Source URL | Author | License | Notes |
-|---|---|---|---|---|
-| `inspiration.jpg` | TODO | TODO | TODO | TODO |
-| `result.jpg` | Generated locally from licensed input photographs | TODO | TODO | Check derivative/redistribution terms |
+## Documentation notes
 
-[← Back to gallery](README.md)
+The example results are provided by the project author. The original short prompts are documented, but generated expanded prompts and per-result seeds are not provided; do not infer identical seeds or deterministic equivalence among the samples.
+
+[← Examples](01_creative_generation_examples.md) · [← Workflow Gallery](README.md)

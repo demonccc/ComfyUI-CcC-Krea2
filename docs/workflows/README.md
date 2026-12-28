@@ -2,11 +2,11 @@
 
 This is the index for the example workflows shipped in [`workflows/`](../../workflows/). Each workflow has its own page with a purpose, source-image slots and a results section that can be filled in later.
 
-**Status:** documentation scaffolding only. No example inputs, generated results or screenshots are included yet; the output descriptions are expectations, not verified results. Test each workflow in ComfyUI and document any limitations.
+**Status:** documentation in progress. Workflow 01 has a supplied set of example generations; other workflows still require review and examples. Test each workflow in ComfyUI and document any limitations.
 
 | # | Example | Purpose | Status |
 |---|---|---|---|
-| 01 | [Creative Generation](01_creative_generation.md) | Text-to-image generation guided by a source inspiration photograph. | ☐ Pending example |
+| 01 | [Creative Generation](01_creative_generation.md) ([examples](01_creative_generation_examples.md)) | Text-to-image generation from short prompts, optionally expanded by Qwen; no reference image. | ✓ Examples supplied |
 | 02 | [Reference Identity Edit](02_reference_identity_edit.md) | Generate a new scene using a recognizable subject identity. | ☐ Pending example |
 | 03 | [Inpaint Remove Object (current JSON: background replacement)](03_inpaint_remove_object.md) | Preserve the person while regenerating the surroundings. | ☐ Pending example |
 | 04 | [Outpainting & Reframing](04_outpainting_reframing.md) | Extend a photograph beyond its original image borders. | ☐ Pending example |
