@@ -22,16 +22,27 @@ _INSTALLED = False
 _VISUAL_LOCK = RLock()
 
 
-def region_visibility_map(image, regions):
-    """Last overlapping region wins. -10=hidden, -5=50%, >=0=100%."""
-    visibility = torch.ones(image.shape[:3], device=image.device, dtype=torch.float32)
+def region_visibility_map(image, regions, global_boost=0.0):
+    """General boost is the full-image first region; subsequent masks overwrite it.
+
+    Vision visibility: -10=0%, -5=50%, 0 or positive=100%. The last
+    overlapping region wins, regardless of whether its boost is positive or
+    negative. The VAE/RoPE path applies the same ordering on its own scale.
+    """
+    def visibility_from_boost(value):
+        boost = float(value)
+        if not -10.0 <= boost <= 10.0:
+            raise ValueError("[Krea2 CcC] Reference/mask boost must be in [-10, 10].")
+        return max(0.0, min(1.0, 1.0 + boost / 10.0))
+
+    visibility = torch.full(
+        image.shape[:3], visibility_from_boost(global_boost),
+        device=image.device, dtype=torch.float32,
+    )
     for region in regions:
-        boost = float(region.boost)
-        if not -10 <= boost <= 10:
-            raise ValueError("[Krea2 CcC] Mask boost must be in [-10, 10].")
         visibility = torch.where(
             region.mask.to(device=image.device) > 0.5,
-            torch.full_like(visibility, max(0.0, min(1.0, 1.0 + boost / 10.0))),
+            torch.full_like(visibility, visibility_from_boost(region.boost)),
             visibility,
         )
     return visibility

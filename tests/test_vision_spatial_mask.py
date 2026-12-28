@@ -247,3 +247,80 @@ def test_masked_vision_encoder_is_invariant_to_hidden_source_pixels(monkeypatch)
     assert torch.all(strict <= average)
 
 
+
+
+def test_global_reference_boost_acts_as_first_full_image_mask():
+    image = torch.zeros((1, 16, 16, 3))
+    person = torch.zeros((1, 16, 16))
+    person[:, 4:12, 4:12] = 1
+
+    # Globally hide the image, then reveal the selected person at 100%.
+    visible_person = region_visibility_map(
+        image, [AttentionRegion(person, 10)], global_boost=-10
+    )
+    assert torch.all(visible_person[:, 4:12, 4:12] == 1)
+    assert torch.all(visible_person[:, :4, :] == 0)
+    assert torch.all(visible_person[:, :, :4] == 0)
+
+    # A negative regional mask can hide the background without a global boost.
+    background = 1 - person
+    visible_person_by_exclusion = region_visibility_map(
+        image, [AttentionRegion(background, -10)], global_boost=0
+    )
+    torch.testing.assert_close(visible_person, visible_person_by_exclusion)
+
+
+def test_global_boost_controls_unmasked_vision_and_positive_is_neutral():
+    image = torch.zeros((1, 8, 8, 3))
+    assert torch.all(region_visibility_map(image, (), global_boost=-10) == 0)
+    assert torch.all(region_visibility_map(image, (), global_boost=-5) == 0.5)
+    assert torch.all(region_visibility_map(image, (), global_boost=-1) == 0.9)
+    for value in (0, 1, 5, 10):
+        assert torch.all(region_visibility_map(image, (), global_boost=value) == 1)
+
+
+def test_last_region_overrides_even_when_it_restores_visibility():
+    image = torch.zeros((1, 8, 8, 3))
+    all_pixels = torch.ones((1, 8, 8))
+    center = torch.zeros_like(all_pixels)
+    center[:, 2:6, 2:6] = 1
+    visibility = region_visibility_map(
+        image, [AttentionRegion(all_pixels, -10), AttentionRegion(center, -2)],
+        global_boost=10,
+    )
+    assert torch.all(visibility[:, 2:6, 2:6] == 0.8)
+    assert torch.all(visibility[:, :2, :] == 0)
+
+
+def test_reference_node_propagates_global_boost_to_vision_without_mask_chain():
+    from ccc_krea2.modular_nodes.reference_node import CcCKrea2Reference
+    image = torch.zeros((1, 16, 16, 3))
+    chain, _ = CcCKrea2Reference().process(
+        image=image, vae_rope_enable=True, vision_enable=True,
+        vae_rope_boost=-5,
+    )
+    visual, vision = chain.entries
+    assert visual.boost == -5
+    assert torch.all(vision.vision_visibility_map == 0.5)
+
+
+def test_reference_node_layers_masks_over_global_boost_for_both_paths():
+    from ccc_krea2.modular_nodes.reference_node import CcCKrea2Reference
+    from ccc_krea2.modular_nodes.mask_node import MaskChain
+    image = torch.zeros((1, 16, 16, 3))
+    person = torch.zeros((1, 16, 16))
+    person[:, 4:12, 4:12] = 1
+    chain = MaskChain(
+        geometry=(1, 16, 16),
+        combined=person,
+        regions=(AttentionRegion(person, 10),),
+    )
+    references, _ = CcCKrea2Reference().process(
+        image=image, vae_rope_enable=True, vision_enable=True,
+        vae_rope_boost=-10, mask_attention=chain,
+    )
+    visual, vision = references.entries
+    assert torch.all(vision.vision_visibility_map[:, :4, :] == 0)
+    assert torch.all(vision.vision_visibility_map[:, 4:12, 4:12] == 1)
+    assert torch.all(visual.attention_weight_map[:, :4, :] == -10)
+    assert torch.all(visual.attention_weight_map[:, 4:12, 4:12] == 10)

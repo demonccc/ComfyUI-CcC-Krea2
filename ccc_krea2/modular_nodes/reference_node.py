@@ -75,6 +75,7 @@ class CcCKrea2Reference:
         info = ["=== Krea2 CcC Reference ===",
                 f"VAE/RoPE: {'enabled' if vae_rope_enable else 'disabled'}",
                 f"Vision: {'enabled' if vision_enable else 'disabled'}"]
+        global_boost = float(kwargs.get("vae_rope_boost", 0.0))
         attention_weight_map = None
         if mask_attention is not None:
             if not isinstance(mask_attention, MaskChain):
@@ -83,7 +84,6 @@ class CcCKrea2Reference:
             if mask_attention.geometry != (int(image.shape[0]), height, width):
                 raise ValueError("Reference attention masks must match reference image geometry.")
             # Region weights override the global reference boost; last region wins.
-            global_boost = float(kwargs.get("vae_rope_boost", 0.0))
             attention_weight_map = torch.full(
                 (int(image.shape[0]), height, width),
                 global_boost, dtype=torch.float32, device=image.device
@@ -94,11 +94,17 @@ class CcCKrea2Reference:
                     selection, torch.full_like(attention_weight_map, float(region.boost)),
                     attention_weight_map
                 )
-        # Preserve the original IMAGE and a separate visibility map for Prompt Creator.
-        # Edit Vision uses the historical composite path independently.
+        # The global Reference boost is the first (full-image) Vision mask.
+        # Regional masks overwrite it in order; the last match wins. Preserve
+        # the original image pixels and apply the composed map at Qwen's encoder.
+        # A negative global boost must apply even when no mask chain is connected.
         vision_visibility_map = (
-            region_visibility_map(image, mask_attention.regions)
-            if mask_attention is not None else None
+            region_visibility_map(
+                image,
+                mask_attention.regions if mask_attention is not None else (),
+                global_boost=global_boost,
+            )
+            if mask_attention is not None or global_boost < 0.0 else None
         )
         if vae_rope_enable:
             visual_kwargs = {
