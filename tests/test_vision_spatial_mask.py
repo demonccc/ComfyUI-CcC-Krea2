@@ -324,3 +324,22 @@ def test_reference_node_layers_masks_over_global_boost_for_both_paths():
     assert torch.all(vision.vision_visibility_map[:, 4:12, 4:12] == 1)
     assert torch.all(visual.attention_weight_map[:, :4, :] == -10)
     assert torch.all(visual.attention_weight_map[:, 4:12, 4:12] == 10)
+
+
+def test_edit_merged_features_are_attenuated_continuously():
+    from ccc_krea2.vision_spatial_mask import _post_edit_merged
+    features = torch.full((4, 6), 10.0)
+    visibility = torch.tensor([1.0, 0.5, 0.01, 0.0])
+    weighted = _post_edit_merged(None, (), features, visibility)
+    torch.testing.assert_close(weighted[0], torch.full((6,), 10.0))
+    torch.testing.assert_close(weighted[1], torch.full((6,), 5.0))
+    torch.testing.assert_close(weighted[2], torch.full((6,), 0.1))
+    # Fully hidden rows are removed later rather than replaced with gray zeros.
+    torch.testing.assert_close(weighted[3], features[3])
+
+
+def test_edit_merger_weight_rejects_incompatible_feature_shapes():
+    import pytest
+    from ccc_krea2.vision_spatial_mask import _post_edit_merged
+    with pytest.raises(ValueError, match="merger output"):
+        _post_edit_merged(None, (), torch.ones((3, 4)), torch.ones(4))

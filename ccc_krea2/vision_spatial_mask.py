@@ -159,6 +159,24 @@ def _post_merged(module, args, output, merged_visibility):
     return output * merged_visibility.to(device=output.device, dtype=output.dtype).unsqueeze(1)
 
 
+def _post_edit_merged(module, args, output, merged_visibility):
+    """Attenuate surviving Edit Vision tokens, including DeepStack features.
+
+    Hard-hidden tokens retain their temporary features only until conditioning
+    removes them. Partially visible tokens are scaled by their effective
+    visibility, preventing tiny nonzero masks from yielding full-strength
+    image embeddings.
+    """
+    if output.shape[0] != merged_visibility.numel():
+        raise ValueError("[Krea2 CcC] Edit Vision merger output does not match mask grid.")
+    # A zero-weight row is removed downstream; do not replace it with a
+    # synthetic zero/gray feature while the encoder is still processing.
+    scale = torch.where(
+        merged_visibility > 0, merged_visibility, torch.ones_like(merged_visibility),
+    )
+    return output * scale.to(device=output.device, dtype=output.dtype).unsqueeze(1)
+
+
 def _spatial_preprocess(self, embed, device):
     state = _ACTIVE.get()
     if state is None or embed.get("type") != "image":
@@ -186,6 +204,9 @@ def _spatial_preprocess(self, embed, device):
         visibility, grid, device, conservative_halo=True
     )
     hard_visible = (patches > 0).float()
+    # Edit only: a merged token represents four patches. Use their minimum
+    # visibility so a nearly hidden region cannot contribute at full strength.
+    edit_visibility = patches.reshape(-1, 4).amin(dim=1) if edit_mode else None
     # Hooks are attached to a shared model instance. Serialize masked encoder
     # calls so another Comfy execution cannot observe these temporary hooks.
     with _VISUAL_LOCK, ExitStack() as stack:
@@ -227,6 +248,23 @@ def _spatial_preprocess(self, embed, device):
                         module, args, out, merged
                     )
                 ))
+        if edit_mode:
+            # Edit already adjusts vision attention, but that alone does not
+            # attenuate the magnitude of the exported image embeddings.
+            # Scale both main and DeepStack output rows, leaving fully hidden
+            # rows untouched until they are removed from conditioning.
+            handles.append(self.visual.merger.register_forward_hook(
+                lambda module, args, out: _post_edit_merged(
+                    module, args, out, edit_visibility
+                )
+            ))
+            if self.visual.deepstack_merger_list is not None:
+                for merger in self.visual.deepstack_merger_list:
+                    handles.append(merger.register_forward_hook(
+                        lambda module, args, out: _post_edit_merged(
+                            module, args, out, edit_visibility
+                        )
+                    ))
         for handle in handles:
             stack.callback(handle.remove)
         features, deepstack = self.visual(image.to(device, dtype=torch.float32), grid)
@@ -243,7 +281,7 @@ def _spatial_preprocess(self, embed, device):
         # hidden, leaking a partially obscured region into Visual mode.
         # Drop the WHOLE output token if any of its four patches is blocked.
         # Keep the Prompt Creator's spatial map and encoding unchanged.
-        merged_keep = patches.reshape(-1, 4).amin(dim=1)
+        merged_keep = edit_visibility
         if merged_keep.numel() != merged.numel():
             raise ValueError("[Krea2 CcC] Edit Vision merged mask size mismatch.")
         state["edit_merged_visibility"][index] = merged_keep.detach().cpu()
