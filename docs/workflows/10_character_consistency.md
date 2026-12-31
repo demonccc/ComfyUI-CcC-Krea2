@@ -1,66 +1,36 @@
 # 10 — Character Consistency
 
-[← Workflow Gallery](README.md) · [Open workflow JSON](../../workflows/10_character_consistency.json)
+[Workflow index](README.md) · [Project README](../../README.md) · [Example gallery](../examples/10_character_consistency.md) · [Workflow JSON](../../workflows/10_character_consistency.json)
 
-**Status:** ☐ Awaiting image examples and ComfyUI validation  
-**Category:** Edit / Prompt Creator / Identity
+## Purpose
 
-## Objective
+Generate a different action or scene for a canonical character using two references.
 
-Keep a canonical subject identity consistent across a different action or environment.
+## Inputs and steps
 
-## How it works
+Saved image placeholders: `scene.jpg`, `subject.jpg`. A scene/pose photograph plus a canonical character photo.
 
-A scene/pose photo and a subject photo feed References and Prompt Creator (`create_from_image_i2i`). Prompt Creator builds the Edit prompt; SAM regions emphasize body and face/hair fidelity.
+Load scene.jpg and subject.jpg. Scene Reference supplies the desired action/settings, subject masks emphasize body and then face/hair (last priority). Chain Scene then Subject. Prompt Creator in create_from_image_i2i, full analysis and thinking enabled, describes the same character in the new scene. Feed created_prompt and the unchanged chain to Edit. Target Latent takes the scene dimensions and empty content.
 
-## Required input photographs
+## Saved settings
 
-- `scene.jpg` — replace this placeholder locally with a suitable licensed photograph.
-- `subject.jpg` — replace this placeholder locally with a suitable licensed photograph.
+| Component | Selection |
+| --- | --- |
+| Diffusion model | `moodyKrea2Mix_v3-Global-FP8.safetensors` |
+| Text encoder | `qwen3VL4BAbliteratedComfyui_FP8.safetensors` |
+| VAE | `qwen_image_vae.safetensors` |
+| Enabled LoRA(s) | `Krea2/krea2_identity_edit_v2.safetensors` (1) |
+| SAM checkpoint | `sam3.1_multiplex_fp16.safetensors` |
+| Sampler | 8 steps, CFG 1, euler / beta, denoise 1 |
+| Sampler seed | 11980427 (fixed) |
+| Prompt Creator | `create_from_image_i2i`, full analysis, thinking true, max tokens 4096, temperature 0.25, top_p 0.9 |
+| Target Latent | `from_image`, `empty` content |
+| Reference Scene Reference | VAE/RoPE Boost -1, contain, outside; Vision visual, weight 1, resize true |
+| Reference Subject Reference | VAE/RoPE Boost 2, contain, inside; Vision visual, weight 1, resize true |
+| Edit isolation | false |
 
-## Example inputs
+These settings are from the JSON, not universal requirements or independently reproduced results.
 
-> Pending: upload photographs under `assets/workflows/10/`. Uncomment the Markdown below after uploading.
+## Related nodes
 
-<!-- ![scene.jpg](../../assets/workflows/10/scene.jpg) -->
-<!-- ![subject.jpg](../../assets/workflows/10/subject.jpg) -->
-
-## Expected result
-
-The same recognizable character in the referenced new pose/scene.
-
-**Actual output:** Not yet documented. Do not treat the description above as a verified generation.
-
-<!-- ![Generated result](../../assets/workflows/10/result.jpg) -->
-
-## Workflow graph
-
-<!-- ![ComfyUI workflow graph](../../assets/workflows/10/workflow.png) -->
-
-## Reproduction details
-
-| Field | Value |
-|---|---|
-| Workflow JSON | [`10_character_consistency.json`](../../workflows/10_character_consistency.json) |
-| Model / version | TODO |
-| Edit LoRA / additional LoRAs | TODO |
-| ComfyUI / custom node revision | TODO |
-| Seed / sampler / steps / CFG | TODO |
-| Important Reference / Vision / mask boosts | TODO |
-| Effective prompt (if generated) | TODO |
-| Result reviewed | ☐ No |
-
-## Observations and limitations
-
-- TODO: Note what changed, what remained stable and whether the intended behavior was achieved.
-- TODO: Document failure cases and any adjustments used for the published result.
-
-## Image credits and license
-
-| Image | Source URL | Author | License | Notes |
-|---|---|---|---|---|
-| `scene.jpg` | TODO | TODO | TODO | TODO |
-| `subject.jpg` | TODO | TODO | TODO | TODO |
-| `result.jpg` | Generated locally from licensed input photographs | TODO | TODO | Check derivative/redistribution terms |
-
-[← Back to gallery](README.md)
+[Mask](../nodes/mask.md) · [Reference](../nodes/reference.md) · [Target Latent](../nodes/target_latent.md) · [Edit Prompt Creator](../nodes/edit_prompt_creator.md) · [Edit](../nodes/edit.md) · [LoRA Stack](../nodes/lora_stack.md)

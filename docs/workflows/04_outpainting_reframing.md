@@ -1,63 +1,32 @@
 # 04 — Outpainting & Reframing
 
-[← Workflow Gallery](README.md) · [Open workflow JSON](../../workflows/04_outpainting_reframing.json)
+[Workflow index](README.md) · [Project README](../../README.md) · [Example gallery](../examples/04_outpainting_reframing.md) · [Workflow JSON](../../workflows/04_outpainting_reframing.json)
 
-**Status:** ☐ Awaiting image examples and ComfyUI validation  
-**Category:** Outpainting / Paint Prepare / Restore
+## Purpose
 
-## Objective
+Expand a photograph beyond its original borders.
 
-Extend a photograph beyond its original image borders.
+## Inputs and steps
 
-## How it works
+Saved image placeholders: `source.jpg`. A photograph with areas that can be naturally extended.
 
-Paint Prepare creates an expanded canvas and outpainting mask. Paint generates the missing scenery and Paint Restore maps output back to the native canvas.
+Load source.jpg. Paint Prepare adds left 288, top 160, right 288 and bottom 224 pixels; edge fill, mask grow 100 and Gaussian sigma 30 in both directions. It generates the expansion mask without SAM. Paint's prompt asks to extend the original photograph seamlessly. Sample, decode and restore the requested expanded canvas.
 
-## Required input photographs
+## Saved settings
 
-- `source.jpg` — replace this placeholder locally with a suitable licensed photograph.
+| Component | Selection |
+| --- | --- |
+| Diffusion model | `moodyKrea2Mix_v3-Global-FP8.safetensors` |
+| Text encoder | `qwen3VL4BAbliteratedComfyui_FP8.safetensors` |
+| VAE | `qwen_image_vae.safetensors` |
+| Enabled LoRA(s) | `Krea2/krea2_anypaint_rank32.safetensors` (1) |
+| Sampler | 8 steps, CFG 1, euler / simple, denoise 1 |
+| Sampler seed | 589415 (fixed) |
+| Paint Prepare | edge fill; expansion L/T/R/B 288/160/288/224; grow 100; gaussian_sigma 30, both |
+| Paint patch / K/V cache | true / true |
 
-## Example inputs
+These settings are from the JSON, not universal requirements or independently reproduced results.
 
-> Pending: upload photographs under `assets/workflows/04/`. Uncomment the Markdown below after uploading.
+## Related nodes
 
-<!-- ![source.jpg](../../assets/workflows/04/source.jpg) -->
-
-## Expected result
-
-A wider coherent photograph with natural continuation beyond the source borders.
-
-**Actual output:** Not yet documented. Do not treat the description above as a verified generation.
-
-<!-- ![Generated result](../../assets/workflows/04/result.jpg) -->
-
-## Workflow graph
-
-<!-- ![ComfyUI workflow graph](../../assets/workflows/04/workflow.png) -->
-
-## Reproduction details
-
-| Field | Value |
-|---|---|
-| Workflow JSON | [`04_outpainting_reframing.json`](../../workflows/04_outpainting_reframing.json) |
-| Model / version | TODO |
-| Edit LoRA / additional LoRAs | TODO |
-| ComfyUI / custom node revision | TODO |
-| Seed / sampler / steps / CFG | TODO |
-| Important Reference / Vision / mask boosts | TODO |
-| Effective prompt (if generated) | TODO |
-| Result reviewed | ☐ No |
-
-## Observations and limitations
-
-- TODO: Note what changed, what remained stable and whether the intended behavior was achieved.
-- TODO: Document failure cases and any adjustments used for the published result.
-
-## Image credits and license
-
-| Image | Source URL | Author | License | Notes |
-|---|---|---|---|---|
-| `source.jpg` | TODO | TODO | TODO | TODO |
-| `result.jpg` | Generated locally from licensed input photographs | TODO | TODO | Check derivative/redistribution terms |
-
-[← Back to gallery](README.md)
+[Paint Prepare](../nodes/paint_prepare.md) · [Paint](../nodes/paint.md) · [Paint Restore](../nodes/paint_restore.md) · [LoRA Stack](../nodes/lora_stack.md)

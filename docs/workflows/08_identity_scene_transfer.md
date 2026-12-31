@@ -1,66 +1,35 @@
 # 08 — Identity & Scene Transfer
 
-[← Workflow Gallery](README.md) · [Open workflow JSON](../../workflows/08_identity_scene_transfer.json)
+[Workflow index](README.md) · [Project README](../../README.md) · [Example gallery](../examples/08_identity_scene_transfer.md) · [Workflow JSON](../../workflows/08_identity_scene_transfer.json)
 
-**Status:** ☐ Awaiting image examples and ComfyUI validation  
-**Category:** Edit / Identity / Pose / SAM
+## Purpose
 
-## Objective
+Replace the person in a scene with the identity from a separate subject photo.
 
-Replace the person in a scene with a subject identity while retaining the scene's pose and composition.
+## Inputs and steps
 
-## How it works
+Saved image placeholders: `scene.jpg`, `subject.jpg`. A scene with a clear target person and a separate identity photo.
 
-Scene and subject images flow through separate Reference nodes with SAM masks. Edit aims to preserve the subject identity and body characteristics while reproducing the person-in-scene pose and keeping the environment unchanged.
+Load scene.jpg and subject.jpg. The scene mask reduces influence from face, hair and clothing; subject masks emphasize person and face/hair/clothing at higher priority. Chain Scene Reference then Subject Reference. Target Latent takes scene dimensions and empty content. Edit's direct prompt requests the subject's identity and scene pose/environment. Reference isolation is enabled in the saved graph.
 
-## Required input photographs
+## Saved settings
 
-- `scene.jpg` — replace this placeholder locally with a suitable licensed photograph.
-- `subject.jpg` — replace this placeholder locally with a suitable licensed photograph.
+| Component | Selection |
+| --- | --- |
+| Diffusion model | `moodyKrea2Mix_v3-Global-FP8.safetensors` |
+| Text encoder | `qwen3VL4BAbliteratedComfyui_FP8.safetensors` |
+| VAE | `hdrVAEAnimaKrea2QWEN_fp32.safetensors` |
+| Enabled LoRA(s) | `Krea2/krea2_identity_edit_v2.safetensors` (1) |
+| SAM checkpoint | `sam3.1_multiplex_fp16.safetensors` |
+| Sampler | 8 steps, CFG 1, er_sde / simple, denoise 1 |
+| Sampler seed | 11980427 (fixed) |
+| Target Latent | `from_image`, `empty` content |
+| Reference Scene Reference | VAE/RoPE Boost 4, contain, inside; Vision visual, weight 1, resize false |
+| Reference Subject Reference | VAE/RoPE Boost 0, contain, inside; Vision visual, weight 2, resize false |
+| Edit isolation | true |
 
-## Example inputs
+These settings are from the JSON, not universal requirements or independently reproduced results.
 
-> Pending: upload photographs under `assets/workflows/08/`. Uncomment the Markdown below after uploading.
+## Related nodes
 
-<!-- ![scene.jpg](../../assets/workflows/08/scene.jpg) -->
-<!-- ![subject.jpg](../../assets/workflows/08/subject.jpg) -->
-
-## Expected result
-
-One person matching the subject identity, positioned like the original scene person.
-
-**Actual output:** Not yet documented. Do not treat the description above as a verified generation.
-
-<!-- ![Generated result](../../assets/workflows/08/result.jpg) -->
-
-## Workflow graph
-
-<!-- ![ComfyUI workflow graph](../../assets/workflows/08/workflow.png) -->
-
-## Reproduction details
-
-| Field | Value |
-|---|---|
-| Workflow JSON | [`08_identity_scene_transfer.json`](../../workflows/08_identity_scene_transfer.json) |
-| Model / version | TODO |
-| Edit LoRA / additional LoRAs | TODO |
-| ComfyUI / custom node revision | TODO |
-| Seed / sampler / steps / CFG | TODO |
-| Important Reference / Vision / mask boosts | TODO |
-| Effective prompt (if generated) | TODO |
-| Result reviewed | ☐ No |
-
-## Observations and limitations
-
-- TODO: Note what changed, what remained stable and whether the intended behavior was achieved.
-- TODO: Document failure cases and any adjustments used for the published result.
-
-## Image credits and license
-
-| Image | Source URL | Author | License | Notes |
-|---|---|---|---|---|
-| `scene.jpg` | TODO | TODO | TODO | TODO |
-| `subject.jpg` | TODO | TODO | TODO | TODO |
-| `result.jpg` | Generated locally from licensed input photographs | TODO | TODO | Check derivative/redistribution terms |
-
-[← Back to gallery](README.md)
+[Mask](../nodes/mask.md) · [Reference](../nodes/reference.md) · [Target Latent](../nodes/target_latent.md) · [Edit](../nodes/edit.md) · [LoRA Stack](../nodes/lora_stack.md)

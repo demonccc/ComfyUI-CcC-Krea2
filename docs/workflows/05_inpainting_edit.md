@@ -1,63 +1,36 @@
 # 05 — Inpainting Edit
 
-[← Workflow Gallery](README.md) · [Open workflow JSON](../../workflows/05_inpainting_edit.json)
+[Workflow index](README.md) · [Project README](../../README.md) · [Example gallery](../examples/05_inpainting_edit.md) · [Workflow JSON](../../workflows/05_inpainting_edit.json)
 
-**Status:** ☐ Awaiting image examples and ComfyUI validation  
-**Category:** Inpainting / SAM / Paint
+## Purpose
 
-## Objective
+Remove or regenerate a specific selected region of a photograph.
 
-Regenerate a specific selected region without changing the rest of the source.
+## Inputs and steps
 
-## How it works
+Saved image placeholders: `source.jpg`. A photograph with a subject or region you wish to remove.
 
-SAM selects an area (the checked-in prompt targets a woman on the right); Paint Prepare produces the inpainting canvas, Paint fills the region and Restore returns the native image dimensions.
+Load source.jpg. SAM's saved query selects the woman on the right; change the query or supply a manual mask for your target. Paint Prepare uses neutral fill, hole fill, grow 5, Gaussian sigma 20 outside; no expansion. Paint asks to reconstruct the selected area naturally. Decode and restore using the matching geometry.
 
-## Required input photographs
 
-- `source.jpg` — replace this placeholder locally with a suitable licensed photograph.
+**Compatibility note:** the saved graph retains an additional legacy `generated_mask` connection on Paint Restore. The current public Restore signature takes only decoded image and paint_geometry; if ComfyUI reports a stale socket, reconnect those two current inputs locally. The committed JSON has not been edited.
 
-## Example inputs
+## Saved settings
 
-> Pending: upload photographs under `assets/workflows/05/`. Uncomment the Markdown below after uploading.
+| Component | Selection |
+| --- | --- |
+| Diffusion model | `moodyKrea2Mix_v3-Global-FP8.safetensors` |
+| Text encoder | `qwen3VL4BAbliteratedComfyui_FP8.safetensors` |
+| VAE | `qwen_image_vae.safetensors` |
+| Enabled LoRA(s) | `Krea2/krea2_anypaint_rank32.safetensors` (1) |
+| SAM checkpoint | `sam3.1_multiplex_fp16.safetensors` |
+| Sampler | 8 steps, CFG 1, euler / simple, denoise 1 |
+| Sampler seed | 384952408973795 (randomize) |
+| Paint Prepare | neutral fill; expansion L/T/R/B 0/0/0/0; grow 5; gaussian_sigma 20, outside |
+| Paint patch / K/V cache | true / true |
 
-<!-- ![source.jpg](../../assets/workflows/05/source.jpg) -->
+These settings are from the JSON, not universal requirements or independently reproduced results.
 
-## Expected result
+## Related nodes
 
-Selected object/person removed or reconstructed with plausible surroundings.
-
-**Actual output:** Not yet documented. Do not treat the description above as a verified generation.
-
-<!-- ![Generated result](../../assets/workflows/05/result.jpg) -->
-
-## Workflow graph
-
-<!-- ![ComfyUI workflow graph](../../assets/workflows/05/workflow.png) -->
-
-## Reproduction details
-
-| Field | Value |
-|---|---|
-| Workflow JSON | [`05_inpainting_edit.json`](../../workflows/05_inpainting_edit.json) |
-| Model / version | TODO |
-| Edit LoRA / additional LoRAs | TODO |
-| ComfyUI / custom node revision | TODO |
-| Seed / sampler / steps / CFG | TODO |
-| Important Reference / Vision / mask boosts | TODO |
-| Effective prompt (if generated) | TODO |
-| Result reviewed | ☐ No |
-
-## Observations and limitations
-
-- TODO: Note what changed, what remained stable and whether the intended behavior was achieved.
-- TODO: Document failure cases and any adjustments used for the published result.
-
-## Image credits and license
-
-| Image | Source URL | Author | License | Notes |
-|---|---|---|---|---|
-| `source.jpg` | TODO | TODO | TODO | TODO |
-| `result.jpg` | Generated locally from licensed input photographs | TODO | TODO | Check derivative/redistribution terms |
-
-[← Back to gallery](README.md)
+[Mask](../nodes/mask.md) · [Paint Prepare](../nodes/paint_prepare.md) · [Paint](../nodes/paint.md) · [Paint Restore](../nodes/paint_restore.md) · [LoRA Stack](../nodes/lora_stack.md)

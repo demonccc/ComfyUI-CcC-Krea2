@@ -1,72 +1,35 @@
 # 11 — Scene Composition
 
-[← Workflow Gallery](README.md) · [Open workflow JSON](../../workflows/11_scene_composition.json)
+[Workflow index](README.md) · [Project README](../../README.md) · [Example gallery](../examples/11_scene_composition.md) · [Workflow JSON](../../workflows/11_scene_composition.json)
 
-**Status:** ☐ Awaiting image examples and ComfyUI validation  
-**Category:** Layout / Prompt Creator / Edit
+## Purpose
 
-## Objective
+Combine visual sources into a single coherent new scene with a separate subject reference.
 
-Combine multiple visual sources into one coherent photographic scene.
+## Inputs and steps
 
-## How it works
+Saved image placeholders: `scene.jpg`, `subject.jpg`, `environment_2.jpg`, `props_lighting.jpg`. Three environment/prop/lighting images plus a separate subject photo.
 
-Three source images feed Layout Cells and Layout Composer to form a scene blueprint; a subject image supplies identity. Prompt Creator turns these references into an Edit prompt asking for one integrated scene rather than a collage.
+Load scene.jpg, environment_2.jpg, props_lighting.jpg and subject.jpg. Three Layout Cells form a 1×3 moodboard via Layout Composer (1536×1024, padding 16, gap 8, white). The moodboard becomes Scene Reference, followed by Subject Reference. Target Latent uses the composed sheet dimensions and empty content. Prompt Creator in create_from_image_i2i, full analysis and thinking enabled, asks for one photographic scene rather than a collage. Forward its prompt and chain to Edit.
 
-## Required input photographs
+## Saved settings
 
-- `scene.jpg` — replace this placeholder locally with a suitable licensed photograph.
-- `environment_2.jpg` — replace this placeholder locally with a suitable licensed photograph.
-- `props_lighting.jpg` — replace this placeholder locally with a suitable licensed photograph.
-- `subject.jpg` — replace this placeholder locally with a suitable licensed photograph.
+| Component | Selection |
+| --- | --- |
+| Diffusion model | `moodyKrea2Mix_v3-Global-FP8.safetensors` |
+| Text encoder | `qwen3VL4BAbliteratedComfyui_FP8.safetensors` |
+| VAE | `qwen_image_vae.safetensors` |
+| Enabled LoRA(s) | `Krea2/krea2_identity_edit_v2.safetensors` (1) |
+| Sampler | 8 steps, CFG 1, euler / beta, denoise 1 |
+| Sampler seed | 11980427 (fixed) |
+| Prompt Creator | `create_from_image_i2i`, full analysis, thinking true, max tokens 4096, temperature 0.25, top_p 0.9 |
+| Target Latent | `from_image`, `empty` content |
+| Reference Scene Reference | VAE/RoPE Boost 0, contain, outside; Vision visual, weight 1, resize true |
+| Reference Subject Reference | VAE/RoPE Boost 1, contain, inside; Vision visual, weight 1, resize true |
+| Edit isolation | false |
 
-## Example inputs
+These settings are from the JSON, not universal requirements or independently reproduced results.
 
-> Pending: upload photographs under `assets/workflows/11/`. Uncomment the Markdown below after uploading.
+## Related nodes
 
-<!-- ![scene.jpg](../../assets/workflows/11/scene.jpg) -->
-<!-- ![environment_2.jpg](../../assets/workflows/11/environment_2.jpg) -->
-<!-- ![props_lighting.jpg](../../assets/workflows/11/props_lighting.jpg) -->
-<!-- ![subject.jpg](../../assets/workflows/11/subject.jpg) -->
-
-## Expected result
-
-One unified scene containing the subject, objects and environmental cues from the inputs.
-
-**Actual output:** Not yet documented. Do not treat the description above as a verified generation.
-
-<!-- ![Generated result](../../assets/workflows/11/result.jpg) -->
-
-## Workflow graph
-
-<!-- ![ComfyUI workflow graph](../../assets/workflows/11/workflow.png) -->
-
-## Reproduction details
-
-| Field | Value |
-|---|---|
-| Workflow JSON | [`11_scene_composition.json`](../../workflows/11_scene_composition.json) |
-| Model / version | TODO |
-| Edit LoRA / additional LoRAs | TODO |
-| ComfyUI / custom node revision | TODO |
-| Seed / sampler / steps / CFG | TODO |
-| Important Reference / Vision / mask boosts | TODO |
-| Effective prompt (if generated) | TODO |
-| Result reviewed | ☐ No |
-
-## Observations and limitations
-
-- TODO: Note what changed, what remained stable and whether the intended behavior was achieved.
-- TODO: Document failure cases and any adjustments used for the published result.
-
-## Image credits and license
-
-| Image | Source URL | Author | License | Notes |
-|---|---|---|---|---|
-| `scene.jpg` | TODO | TODO | TODO | TODO |
-| `environment_2.jpg` | TODO | TODO | TODO | TODO |
-| `props_lighting.jpg` | TODO | TODO | TODO | TODO |
-| `subject.jpg` | TODO | TODO | TODO | TODO |
-| `result.jpg` | Generated locally from licensed input photographs | TODO | TODO | Check derivative/redistribution terms |
-
-[← Back to gallery](README.md)
+[Layout Cell](../nodes/layout_cell.md) · [Layout Composer](../nodes/layout_composer.md) · [Reference](../nodes/reference.md) · [Target Latent](../nodes/target_latent.md) · [Edit Prompt Creator](../nodes/edit_prompt_creator.md) · [Edit](../nodes/edit.md) · [LoRA Stack](../nodes/lora_stack.md)

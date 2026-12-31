@@ -1,0 +1,19 @@
+# 07 — Edit Outfit Transfer: Examples
+
+[Example index](README.md) · [Workflow guide](../workflows/07_edit_outfit_transfer.md) · [Project README](../../README.md) · [Workflow JSON](../../workflows/07_edit_outfit_transfer.json)
+
+## Example inputs
+
+A subject photo and an outfit reference with visible clothing details.
+
+Saved input slots: `subject.jpg`, `outfit.jpg`.
+
+## Expected result
+
+The subject should wear the new outfit in the original composition. Unlike masked Paint, Edit regenerates the image; unchanged pixels are not guaranteed.
+
+## Results
+
+No example images or validated output are currently supplied. When available, store the licensed inputs and generated WebP outputs in `assets/examples/workflow_07/` and link them here.
+
+Record the source URL, author, license/permission, attribution and access date for redistributed images, plus the effective prompt, models, LoRAs, relevant settings and seed for each generated result. Document observed behavior separately from expectations.

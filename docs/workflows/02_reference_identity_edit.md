@@ -1,63 +1,34 @@
 # 02 — Reference Identity Edit
 
-[← Workflow Gallery](README.md) · [Open workflow JSON](../../workflows/02_reference_identity_edit.json)
+[Workflow index](README.md) · [Project README](../../README.md) · [Example gallery](../examples/02_reference_identity_edit.md) · [Workflow JSON](../../workflows/02_reference_identity_edit.json)
 
-**Status:** ☐ Awaiting image examples and ComfyUI validation  
-**Category:** Edit / Reference / SAM
+## Purpose
 
-## Objective
+Generate a new scene with the recognizable identity of a single source subject.
 
-Generate a new scene using a recognizable subject identity.
+## Inputs and steps
 
-## How it works
+Saved image placeholders: `subject.jpg`. A clear portrait or full-body photo of the intended subject; choose SAM queries that match the actual person.
 
-A subject image and SAM masks feed Reference and Edit. The current prompt places the subject running on a sandy beach, while attempting to retain their facial identity and proportions.
+Load subject.jpg. The SAM masks select the woman, then suppress outfit/accessories with Boost -10; the later mask overrides overlaps. Send the untouched source and the mask chain to Reference, and the source dimensions to Target Latent (empty content). Edit uses a prompt about running on a sandy beach, with different athletic clothing. Sample, decode and save.
 
-## Required input photographs
+## Saved settings
 
-- `subject.jpg` — replace this placeholder locally with a suitable licensed photograph.
+| Component | Selection |
+| --- | --- |
+| Diffusion model | `moodyKrea2Mix_v3-Global-FP8.safetensors` |
+| Text encoder | `qwen3VL4BAbliteratedComfyui_FP8.safetensors` |
+| VAE | `hdrVAEAnimaKrea2QWEN_fp32.safetensors` |
+| Enabled LoRA(s) | `Krea2/krea2_identity_edit_v2.safetensors` (1) |
+| SAM checkpoint | `sam3.1_multiplex_fp16.safetensors` |
+| Sampler | 8 steps, CFG 1, euler / beta, denoise 1 |
+| Sampler seed | 734029812736830 (randomize) |
+| Target Latent | `from_image`, `empty` content |
+| Reference 69 | VAE/RoPE Boost 0, contain, outside; Vision visual, weight 2, resize false |
+| Edit isolation | false |
 
-## Example inputs
+These settings are from the JSON, not universal requirements or independently reproduced results.
 
-> Pending: upload photographs under `assets/workflows/02/`. Uncomment the Markdown below after uploading.
+## Related nodes
 
-<!-- ![subject.jpg](../../assets/workflows/02/subject.jpg) -->
-
-## Expected result
-
-The same recognizable subject in a newly generated beach-running scene.
-
-**Actual output:** Not yet documented. Do not treat the description above as a verified generation.
-
-<!-- ![Generated result](../../assets/workflows/02/result.jpg) -->
-
-## Workflow graph
-
-<!-- ![ComfyUI workflow graph](../../assets/workflows/02/workflow.png) -->
-
-## Reproduction details
-
-| Field | Value |
-|---|---|
-| Workflow JSON | [`02_reference_identity_edit.json`](../../workflows/02_reference_identity_edit.json) |
-| Model / version | TODO |
-| Edit LoRA / additional LoRAs | TODO |
-| ComfyUI / custom node revision | TODO |
-| Seed / sampler / steps / CFG | TODO |
-| Important Reference / Vision / mask boosts | TODO |
-| Effective prompt (if generated) | TODO |
-| Result reviewed | ☐ No |
-
-## Observations and limitations
-
-- TODO: Note what changed, what remained stable and whether the intended behavior was achieved.
-- TODO: Document failure cases and any adjustments used for the published result.
-
-## Image credits and license
-
-| Image | Source URL | Author | License | Notes |
-|---|---|---|---|---|
-| `subject.jpg` | TODO | TODO | TODO | TODO |
-| `result.jpg` | Generated locally from licensed input photographs | TODO | TODO | Check derivative/redistribution terms |
-
-[← Back to gallery](README.md)
+[Mask](../nodes/mask.md) · [Reference](../nodes/reference.md) · [Target Latent](../nodes/target_latent.md) · [Edit](../nodes/edit.md) · [LoRA Stack](../nodes/lora_stack.md)

@@ -1,66 +1,35 @@
 # 09 — Outfit & Pose Transfer
 
-[← Workflow Gallery](README.md) · [Open workflow JSON](../../workflows/09_outfit_pose_transfer.json)
+[Workflow index](README.md) · [Project README](../../README.md) · [Example gallery](../examples/09_outfit_pose_transfer.md) · [Workflow JSON](../../workflows/09_outfit_pose_transfer.json)
 
-**Status:** ☐ Awaiting image examples and ComfyUI validation  
-**Category:** Edit / Identity / Outfit / Pose
+## Purpose
 
-## Objective
+Transfer identity from the subject photo into the outfit reference's pose, clothing and environment.
 
-Transfer subject identity into an outfit photo while retaining its pose, clothes and setting.
+## Inputs and steps
 
-## How it works
+Saved image placeholders: `subject.jpg`, `outfit.jpg`. A clear identity photo and an outfit photo with the desired pose and setting.
 
-Subject and outfit photographs are separate References with SAM masks. Edit asks for subject identity and body characteristics while keeping the outfit reference's apparel, pose, camera and scene.
+Load subject.jpg and outfit.jpg. The subject masks suppress its clothing and prioritize face/hair; outfit masks attenuate the person and prioritize clothing/accessories. Chain Outfit Reference first, then Subject Reference. Target Latent takes the outfit image dimensions (despite the stale Fixed 1024x1024 node title, its mode is from_image) and empty content. Edit's direct prompt requests replacement of the outfit photograph's person with the subject identity.
 
-## Required input photographs
+## Saved settings
 
-- `subject.jpg` — replace this placeholder locally with a suitable licensed photograph.
-- `outfit.jpg` — replace this placeholder locally with a suitable licensed photograph.
+| Component | Selection |
+| --- | --- |
+| Diffusion model | `moodyKrea2Mix_v3-Global-FP8.safetensors` |
+| Text encoder | `qwen3VL4BAbliteratedComfyui_FP8.safetensors` |
+| VAE | `hdrVAEAnimaKrea2QWEN_fp32.safetensors` |
+| Enabled LoRA(s) | `Krea2/krea2_identity_edit_v2.safetensors` (1) |
+| SAM checkpoint | `sam3.1_multiplex_fp16.safetensors` |
+| Sampler | 8 steps, CFG 1, er_sde / beta, denoise 1 |
+| Sampler seed | 718091441328260 (randomize) |
+| Target Latent | `from_image`, `empty` content |
+| Reference Outfit reference / garment fidelity | VAE/RoPE Boost 4, contain, inside; Vision visual, weight 2, resize false |
+| Reference Subject Reference | VAE/RoPE Boost -10, contain, outside; Vision visual, weight 2, resize false |
+| Edit isolation | true |
 
-## Example inputs
+These settings are from the JSON, not universal requirements or independently reproduced results.
 
-> Pending: upload photographs under `assets/workflows/09/`. Uncomment the Markdown below after uploading.
+## Related nodes
 
-<!-- ![subject.jpg](../../assets/workflows/09/subject.jpg) -->
-<!-- ![outfit.jpg](../../assets/workflows/09/outfit.jpg) -->
-
-## Expected result
-
-Subject identity adapted to the outfit photo's pose, outfit and environment.
-
-**Actual output:** Not yet documented. Do not treat the description above as a verified generation.
-
-<!-- ![Generated result](../../assets/workflows/09/result.jpg) -->
-
-## Workflow graph
-
-<!-- ![ComfyUI workflow graph](../../assets/workflows/09/workflow.png) -->
-
-## Reproduction details
-
-| Field | Value |
-|---|---|
-| Workflow JSON | [`09_outfit_pose_transfer.json`](../../workflows/09_outfit_pose_transfer.json) |
-| Model / version | TODO |
-| Edit LoRA / additional LoRAs | TODO |
-| ComfyUI / custom node revision | TODO |
-| Seed / sampler / steps / CFG | TODO |
-| Important Reference / Vision / mask boosts | TODO |
-| Effective prompt (if generated) | TODO |
-| Result reviewed | ☐ No |
-
-## Observations and limitations
-
-- TODO: Note what changed, what remained stable and whether the intended behavior was achieved.
-- TODO: Document failure cases and any adjustments used for the published result.
-
-## Image credits and license
-
-| Image | Source URL | Author | License | Notes |
-|---|---|---|---|---|
-| `subject.jpg` | TODO | TODO | TODO | TODO |
-| `outfit.jpg` | TODO | TODO | TODO | TODO |
-| `result.jpg` | Generated locally from licensed input photographs | TODO | TODO | Check derivative/redistribution terms |
-
-[← Back to gallery](README.md)
+[Mask](../nodes/mask.md) · [Reference](../nodes/reference.md) · [Target Latent](../nodes/target_latent.md) · [Edit](../nodes/edit.md) · [LoRA Stack](../nodes/lora_stack.md)

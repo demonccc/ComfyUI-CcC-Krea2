@@ -2,9 +2,11 @@
 
 ## Unreleased
 
+- Reorganized the documentation into node references, workflow guides and example galleries. Moved example images to `assets/examples/workflow_NN/` without modifying workflow JSON or node code.
+
 ### Qwen Vision masking: Prompt Creator and Reference → Edit
 
-- Documented the separately validated spatial Vision masking paths in [VISION_MASKING.md](VISION_MASKING.md), with wiring, Boost-to-visibility mapping, masked Qwen patch behavior, and diagnostic outputs.
+- Documented the separately validated spatial Vision masking paths in [Spatial Vision masking](docs/nodes/vision_masking.md), with wiring, Boost-to-visibility mapping, masked Qwen patch behavior, and diagnostic outputs.
 - **Prompt Creator:** `full` analyzes original source images; `masked` retains the original pixels and applies the existing feature, attention-key, and merger/DeepStack mask hooks with a conservative patch-boundary halo. A user test confirmed that `-10` conceals the selected content from Prompt Creator analysis. This behavior is unchanged.
 - **Reference → Edit:** the `visual` mode excludes hidden Qwen attention keys without zeroing visual patch features. A final Qwen token represents a 2 × 2 group of 16px patches at the processed resolution; when **any** patch is fully hidden, the entire merged token is removed from Edit conditioning. `semantic` encodes the same masked input but removes every visual image row. The user confirmed the strict merged-token exclusion eliminated the previously observed gray output in `visual`.
 - Clarified that `mask_attention` is numeric metadata while `composite_image` is an actual RGB-composited preview, and that VAE/RoPE is a separate attention mechanism. These documentation-only changes do not modify runtime code.

@@ -1,66 +1,36 @@
 # 06 — Inpaint Outfit Transfer
 
-[← Workflow Gallery](README.md) · [Open workflow JSON](../../workflows/06_inpaint_outfit_transfer.json)
+[Workflow index](README.md) · [Project README](../../README.md) · [Example gallery](../examples/06_inpaint_outfit_transfer.md) · [Workflow JSON](../../workflows/06_inpaint_outfit_transfer.json)
 
-**Status:** ☐ Awaiting image examples and ComfyUI validation  
-**Category:** Inpainting / Outfit / Paint
+## Purpose
 
-## Objective
+Replace the selected clothing region while retaining the rest of the source as much as possible.
 
-Replace clothing in a source photo using a second outfit photograph.
+## Inputs and steps
 
-## How it works
+Saved image placeholders: `source.jpg`, `outfit.jpg`. A source portrait/full-body photo and a clear photograph of the desired outfit.
 
-SAM isolates clothing on the source image. Paint uses the outfit image as an additional visual reference and regenerates only the masked clothing, then restores the original canvas.
+Load source.jpg and outfit.jpg. SAM selects clothing/outfit in the source (Boost -10; Paint uses the union mask rather than signed Boost). Paint Prepare uses neutral fill, hole fill, grow 5 and Gaussian sigma 20 outside. Paint receives outfit.jpg on outfit_reference (Picture 2) and the prepared source as Picture 1. Sample, decode and restore.
 
-## Required input photographs
 
-- `source.jpg` — replace this placeholder locally with a suitable licensed photograph.
-- `outfit.jpg` — replace this placeholder locally with a suitable licensed photograph.
+**Compatibility note:** the saved graph retains an additional legacy `generated_mask` connection on Paint Restore. The current public Restore signature takes only decoded image and paint_geometry; if ComfyUI reports a stale socket, reconnect those two current inputs locally. The committed JSON has not been edited.
 
-## Example inputs
+## Saved settings
 
-> Pending: upload photographs under `assets/workflows/06/`. Uncomment the Markdown below after uploading.
+| Component | Selection |
+| --- | --- |
+| Diffusion model | `moodyKrea2Mix_v3-Global-FP8.safetensors` |
+| Text encoder | `qwen3VL4BAbliteratedComfyui_FP8.safetensors` |
+| VAE | `qwen_image_vae.safetensors` |
+| Enabled LoRA(s) | `Krea2/krea2_anypaint_rank32.safetensors` (1) |
+| SAM checkpoint | `sam3.1_multiplex_fp16.safetensors` |
+| Sampler | 8 steps, CFG 1, euler / simple, denoise 1 |
+| Sampler seed | 384952408973795 (randomize) |
+| Paint Prepare | neutral fill; expansion L/T/R/B 0/0/0/0; grow 5; gaussian_sigma 20, outside |
+| Paint patch / K/V cache | true / true |
 
-<!-- ![source.jpg](../../assets/workflows/06/source.jpg) -->
-<!-- ![outfit.jpg](../../assets/workflows/06/outfit.jpg) -->
+These settings are from the JSON, not universal requirements or independently reproduced results.
 
-## Expected result
+## Related nodes
 
-The source person wearing the reference outfit, with pose and surroundings preserved.
-
-**Actual output:** Not yet documented. Do not treat the description above as a verified generation.
-
-<!-- ![Generated result](../../assets/workflows/06/result.jpg) -->
-
-## Workflow graph
-
-<!-- ![ComfyUI workflow graph](../../assets/workflows/06/workflow.png) -->
-
-## Reproduction details
-
-| Field | Value |
-|---|---|
-| Workflow JSON | [`06_inpaint_outfit_transfer.json`](../../workflows/06_inpaint_outfit_transfer.json) |
-| Model / version | TODO |
-| Edit LoRA / additional LoRAs | TODO |
-| ComfyUI / custom node revision | TODO |
-| Seed / sampler / steps / CFG | TODO |
-| Important Reference / Vision / mask boosts | TODO |
-| Effective prompt (if generated) | TODO |
-| Result reviewed | ☐ No |
-
-## Observations and limitations
-
-- TODO: Note what changed, what remained stable and whether the intended behavior was achieved.
-- TODO: Document failure cases and any adjustments used for the published result.
-
-## Image credits and license
-
-| Image | Source URL | Author | License | Notes |
-|---|---|---|---|---|
-| `source.jpg` | TODO | TODO | TODO | TODO |
-| `outfit.jpg` | TODO | TODO | TODO | TODO |
-| `result.jpg` | Generated locally from licensed input photographs | TODO | TODO | Check derivative/redistribution terms |
-
-[← Back to gallery](README.md)
+[Mask](../nodes/mask.md) · [Paint Prepare](../nodes/paint_prepare.md) · [Paint](../nodes/paint.md) · [Paint Restore](../nodes/paint_restore.md) · [LoRA Stack](../nodes/lora_stack.md)

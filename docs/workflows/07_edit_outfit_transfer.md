@@ -1,66 +1,35 @@
 # 07 — Edit Outfit Transfer
 
-[← Workflow Gallery](README.md) · [Open workflow JSON](../../workflows/07_edit_outfit_transfer.json)
+[Workflow index](README.md) · [Project README](../../README.md) · [Example gallery](../examples/07_edit_outfit_transfer.md) · [Workflow JSON](../../workflows/07_edit_outfit_transfer.json)
 
-**Status:** ☐ Awaiting image examples and ComfyUI validation  
-**Category:** Edit / Outfit / VAE-RoPE / Vision
+## Purpose
 
-## Objective
+Transfer clothing from a second reference while preserving the subject's pose and scene.
 
-Transfer a full outfit to a subject while preserving their original pose and environment.
+## Inputs and steps
 
-## How it works
+Saved image placeholders: `subject.jpg`, `outfit.jpg`. A subject photo and an outfit reference with visible clothing details.
 
-Two Reference inputs supply subject and outfit; regional SAM masks adjust identity and clothing influence. Edit requests clothing, footwear and accessories from the outfit image without changing the subject's pose or background.
+Load subject.jpg and outfit.jpg. Subject masks prioritize face/hair and suppress original clothing; outfit masks emphasize garments/accessories. Chain Subject Reference then Outfit Reference. Target Latent takes dimensions from the subject, with empty content. Edit's direct prompt asks to change only garments, shoes and accessories while retaining original posture, scene and identity.
 
-## Required input photographs
+## Saved settings
 
-- `subject.jpg` — replace this placeholder locally with a suitable licensed photograph.
-- `outfit.jpg` — replace this placeholder locally with a suitable licensed photograph.
+| Component | Selection |
+| --- | --- |
+| Diffusion model | `moodyKrea2Mix_v3-Global-FP8.safetensors` |
+| Text encoder | `qwen3VL4BAbliteratedComfyui_FP8.safetensors` |
+| VAE | `qwen_image_vae.safetensors` |
+| Enabled LoRA(s) | `Krea2/krea2_identity_edit_v2.safetensors` (1) |
+| SAM checkpoint | `sam3.1_multiplex_fp16.safetensors` |
+| Sampler | 8 steps, CFG 1, euler / beta, denoise 1 |
+| Sampler seed | 943518893282319 (randomize) |
+| Target Latent | `from_image`, `empty` content |
+| Reference Subject Reference | VAE/RoPE Boost 1, contain, inside; Vision visual, weight 1, resize false |
+| Reference Outfit reference / garment fidelity | VAE/RoPE Boost 2, contain, outside; Vision visual, weight 1, resize false |
+| Edit isolation | false |
 
-## Example inputs
+These settings are from the JSON, not universal requirements or independently reproduced results.
 
-> Pending: upload photographs under `assets/workflows/07/`. Uncomment the Markdown below after uploading.
+## Related nodes
 
-<!-- ![subject.jpg](../../assets/workflows/07/subject.jpg) -->
-<!-- ![outfit.jpg](../../assets/workflows/07/outfit.jpg) -->
-
-## Expected result
-
-Original subject and pose with the new outfit applied.
-
-**Actual output:** Not yet documented. Do not treat the description above as a verified generation.
-
-<!-- ![Generated result](../../assets/workflows/07/result.jpg) -->
-
-## Workflow graph
-
-<!-- ![ComfyUI workflow graph](../../assets/workflows/07/workflow.png) -->
-
-## Reproduction details
-
-| Field | Value |
-|---|---|
-| Workflow JSON | [`07_edit_outfit_transfer.json`](../../workflows/07_edit_outfit_transfer.json) |
-| Model / version | TODO |
-| Edit LoRA / additional LoRAs | TODO |
-| ComfyUI / custom node revision | TODO |
-| Seed / sampler / steps / CFG | TODO |
-| Important Reference / Vision / mask boosts | TODO |
-| Effective prompt (if generated) | TODO |
-| Result reviewed | ☐ No |
-
-## Observations and limitations
-
-- TODO: Note what changed, what remained stable and whether the intended behavior was achieved.
-- TODO: Document failure cases and any adjustments used for the published result.
-
-## Image credits and license
-
-| Image | Source URL | Author | License | Notes |
-|---|---|---|---|---|
-| `subject.jpg` | TODO | TODO | TODO | TODO |
-| `outfit.jpg` | TODO | TODO | TODO | TODO |
-| `result.jpg` | Generated locally from licensed input photographs | TODO | TODO | Check derivative/redistribution terms |
-
-[← Back to gallery](README.md)
+[Mask](../nodes/mask.md) · [Reference](../nodes/reference.md) · [Target Latent](../nodes/target_latent.md) · [Edit](../nodes/edit.md) · [LoRA Stack](../nodes/lora_stack.md)

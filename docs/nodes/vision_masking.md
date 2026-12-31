@@ -2,6 +2,8 @@
 
 This document describes the **two runtime behaviors** that consume the same regional `mask_attention` data. They are intentionally different. The **Prompt Creator masking was validated by the user and must not be changed as a side effect of Edit fixes**. The final Reference → Edit `visual` masking was also confirmed to eliminate the previously observed gray output.
 
+[Node reference](README.md) · [Reference](reference.md) · [Mask](mask.md) · [Prompt Creator](edit_prompt_creator.md) · [Edit](edit.md)
+
 ## Goals and boundaries
 
 - Hide selected parts of a reference image from **Qwen3-VL**, without painting gray (or any other color) into the Qwen input.
@@ -43,7 +45,7 @@ visibility = clamp(1 + boost / 10, 0, 1)
 | 0 | 100% | Unchanged |
 | +1 to +10 | 100% | Unchanged in Qwen Vision |
 
-Outside all selected masks, visibility is 100%. A positive Boost **does not amplify Qwen Vision**: it belongs to other attention behavior. The **VAE/RoPE Boost is a different mapping** and should not be confused with this -10…+10 Vision visibility rule.
+The global Reference Boost (`vae_rope_boost`) supplies the initial full-image visibility, even if VAE/RoPE is disabled. Each regional mask overwrites that value; the last overlapping region wins. Outside all selected masks, visibility is determined by the global Boost (100% at the default 0). A positive Boost **does not amplify Qwen Vision**: it belongs to other attention behavior. The **VAE/RoPE Boost uses a different mapping** on the same -10…+10 scale: positive values multiply spatial attention by `1 + 0.9 × boost`, intermediate negative values use its reciprocal, and -10 blocks direct target-to-reference attention.
 
 The numeric visibility map is reduced to Qwen's visual patch grid. ComfyUI's Qwen processor uses **16 × 16 pixel patches at the processed image resolution**, and groups **2 × 2 patches** into each final merged image token. Resizing and a conservative border halo can affect which patches are fully blocked; these are not a fixed 32 × 32 selection in the original source image.
 
