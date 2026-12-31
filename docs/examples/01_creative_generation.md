@@ -6,6 +6,10 @@ These are the six original **short prompts** used to exercise the Prompt Creator
 
 Images are stored in [`assets/examples/workflow_01/`](../../assets/examples/workflow_01/) and keep their original filenames. The linked outputs are already uploaded in the repository.
 
+## Model used
+
+All 16 example images in this gallery were generated with **Neutrino (Krea2)**. The model is available in the project author's [Hugging Face model repository](https://huggingface.co/demonccc/comfyui-models/tree/main). This identifies the model used for the gallery; the saved workflow JSON may select a different diffusion checkpoint. Select Neutrino in the diffusion model loader to reproduce this example setup.
+
 ## Comic
 
 **Original prompt**
