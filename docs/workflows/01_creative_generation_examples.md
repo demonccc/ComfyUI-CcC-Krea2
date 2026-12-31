@@ -12,11 +12,11 @@ Images are stored in [`assets/workflows/01/`](../../assets/workflows/01/) and ke
 
 > A group of unlikely heroes preparing for an epic adventure, colorful comic style.
 
-![Comic — Super_Hero_01.webp](../../assets/workflows/01/Super_Hero_01.png)
+![Comic — Super_Hero_01.webp](../../assets/workflows/01/Super_Hero_01.webp)
 
-![Comic — Super_Hero_02.webp](../../assets/workflows/01/Super_Hero_02.png)
+![Comic — Super_Hero_02.webp](../../assets/workflows/01/Super_Hero_02.webp)
 
-![Comic — Super_Hero_03.webp](../../assets/workflows/01/Super_Hero_03.png)
+![Comic — Super_Hero_03.webp](../../assets/workflows/01/Super_Hero_03.webp)
 
 ## Anime
 
@@ -24,11 +24,11 @@ Images are stored in [`assets/workflows/01/`](../../assets/workflows/01/) and ke
 
 > A young samurai walking through a bamboo forest, anime style.
 
-![Anime — Samurai_01.webp](../../assets/workflows/01/Samurai_01.png)
+![Anime — Samurai_01.webp](../../assets/workflows/01/Samurai_01.webp)
 
-![Anime — Samurai_02.webp](../../assets/workflows/01/Samurai_02.png)
+![Anime — Samurai_02.webp](../../assets/workflows/01/Samurai_02.webp)
 
-![Anime — Samurai_03.webp](../../assets/workflows/01/Samurai_03.png)
+![Anime — Samurai_03.webp](../../assets/workflows/01/Samurai_03.webp)
 
 ## Photography
 
@@ -36,11 +36,11 @@ Images are stored in [`assets/workflows/01/`](../../assets/workflows/01/) and ke
 
 > A street musician performing in a crowded city, documentary photography.
 
-![Photography — Street_01.webp](../../assets/workflows/01/Street_01.png)
+![Photography — Street_01.webp](../../assets/workflows/01/Street_01.webp)
 
-![Photography — Street_02.webp](../../assets/workflows/01/Street_02.png)
+![Photography — Street_02.webp](../../assets/workflows/01/Street_02.webp)
 
-![Photography — Street_03.webp](../../assets/workflows/01/Street_03.png)
+![Photography — Street_03.webp](../../assets/workflows/01/Street_03.webp)
 
 ## Sci-Fi
 
@@ -48,9 +48,9 @@ Images are stored in [`assets/workflows/01/`](../../assets/workflows/01/) and ke
 
 > An astronaut discovering an ancient alien temple on a distant planet.
 
-![Sci-Fi — Astronaut_01.webp](../../assets/workflows/01/Astronaut_01.png)
+![Sci-Fi — Astronaut_01.webp](../../assets/workflows/01/Astronaut_01.webp)
 
-![Sci-Fi — Astronaut_02.webp](../../assets/workflows/01/Astronaut_02.png)
+![Sci-Fi — Astronaut_02.webp](../../assets/workflows/01/Astronaut_02.webp)
 
 ## Nature
 
@@ -58,9 +58,9 @@ Images are stored in [`assets/workflows/01/`](../../assets/workflows/01/) and ke
 
 > A snow leopard resting on a rocky mountain peak.
 
-![Nature — Leopard_01.webp](../../assets/workflows/01/Leopard_01.png)
+![Nature — Leopard_01.webp](../../assets/workflows/01/Leopard_01.webp)
 
-![Nature — Leopard_02.webp](../../assets/workflows/01/Leopard_02.png)
+![Nature — Leopard_02.webp](../../assets/workflows/01/Leopard_02.webp)
 
 ## 3D
 
@@ -68,11 +68,11 @@ Images are stored in [`assets/workflows/01/`](../../assets/workflows/01/) and ke
 
 > A friendly dragon sleeping on a pile of golden treasures, 3D animation style.
 
-![3D — Dragon_01.webp](../../assets/workflows/01/Dragon_01.png)
+![3D — Dragon_01.webp](../../assets/workflows/01/Dragon_01.webp)
 
-![3D — Dragon_02.webp](../../assets/workflows/01/Dragon_02.png)
+![3D — Dragon_02.webp](../../assets/workflows/01/Dragon_02.webp)
 
-![3D — Dragon_03.webp](../../assets/workflows/01/Dragon_03.png)
+![3D — Dragon_03.webp](../../assets/workflows/01/Dragon_03.webp)
 
 ## Reproduction and interpretation
 
